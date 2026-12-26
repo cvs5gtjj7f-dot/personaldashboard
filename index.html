@@ -52,6 +52,49 @@
   details[open] > summary::before{content:"▾"}
   details.highlight summary{background:var(--accent);color:var(--bg);border-radius:99px;padding:6px 18px}
   details.highlight .card{border-color:rgba(198,96,31,.55)}
+  .hello{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin:8px 0 16px}
+  .hello h1{display:block;text-align:left;margin:0;min-height:0;font-size:28px;line-height:1.15}
+  .hello h1 span{display:block;color:var(--accent)}
+  .clock{text-align:right}
+  .clock .big{font-size:40px}
+  .duo{display:grid;gap:10px;margin-bottom:10px;align-items:start}
+  .duo > .card{margin:0;min-width:0}
+  @media (min-width:700px){.duo{grid-template-columns:1fr 1fr}}
+  .head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .head strong{font-size:17px}
+  .round{min-width:36px;min-height:36px;padding:0;background:none;border:0}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;margin-top:8px}
+  .cal span{font-size:12px;color:var(--mute);padding:4px 0}
+  .cal button{position:relative;min-height:38px;padding:0;border:0;background:none;font-weight:500;font-size:14px}
+  .cal button.other{color:var(--mute);opacity:.45}
+  .cal button.today{border:1px solid var(--accent)}
+  .cal button.sel{background:var(--accent);color:var(--bg);font-weight:700}
+  .cal button.has::after{content:"";position:absolute;left:50%;bottom:4px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .chips button{min-height:34px;padding:0 12px;font-size:13px;background:none;color:var(--mute)}
+  .chips button.on{background:var(--teal);color:var(--ink)}
+  .task{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:6px 0}
+  .task .name{flex:1;min-width:0;overflow-wrap:anywhere}
+  .task.done .name{text-decoration:line-through;color:var(--mute)}
+  .task button{min-height:36px;min-width:30px;padding:0;background:none;border:0;color:var(--mute);font-size:18px}
+  .task button.tick{min-width:22px;width:22px;height:22px;min-height:22px;border:2px solid var(--teal);font-size:12px;color:var(--ink)}
+  .task.done button.tick{background:var(--teal)}
+  .task button.starred{color:var(--accent)}
+  .taskform{display:flex;gap:8px;flex-wrap:wrap}
+  .taskform input{margin:0;width:auto}
+  .taskform input[type=text]{flex:1 1 100%}
+  .taskform input[type=date]{flex:1;-webkit-appearance:none;min-width:0}
+  .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:3px;margin-bottom:12px}
+  .seg button{flex:1;min-height:42px;border:0;background:none;color:var(--mute);padding:0 4px;font-size:14px}
+  .seg button.on{background:var(--accent);color:var(--bg)}
+  .book{display:flex;gap:14px;align-items:flex-start}
+  .cover{flex:none;width:64px;height:96px;border-radius:10px;overflow:hidden;background:var(--teal);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700}
+  .cover img{width:100%;height:100%;object-fit:cover}
+  .info{flex:1;min-width:0}
+  .book .row{margin-top:8px}
+  .book .row select{flex:1 1 100%}
+  .book .row button{min-height:36px;padding:0 14px;font-size:13px}
+  #read{min-height:75vh}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -67,11 +110,27 @@
   </section>
 
   <section id="home" class="tab" hidden>
-    <h1 id="greeting"></h1>
+    <div class="hello">
+      <div><h1><span id="greeting" style="color:var(--ink)"></span><span>Sarthak 👋</span></h1><div class="muted">Plan · Read · Reflect</div></div>
+      <div class="clock"><div class="big" id="clock"></div><div class="muted" id="today"></div></div>
+    </div>
     <div class="grid">
       <div class="card" data-go="journal"><div class="big" id="streak">0</div><div class="muted">day streak</div></div>
       <div class="card" data-go="read"><div class="big" id="readCount">0</div><div class="muted">to read</div></div>
       <div class="card" data-go="watch"><div class="big" id="watchCount">0</div><div class="muted">to watch</div></div>
+    </div>
+    <div class="duo">
+      <div class="card" id="calendar"></div>
+      <div class="card" id="tasks">
+        <div class="head"><strong>My tasks</strong></div>
+        <div class="chips" id="taskFilters"></div>
+        <div id="taskList"></div>
+        <form id="taskForm" class="taskform">
+          <input id="taskTitle" type="text" placeholder="New task" required>
+          <input id="taskDue" type="date" aria-label="Due date">
+          <button class="primary">＋ Add</button>
+        </form>
+      </div>
     </div>
     <div class="card"><strong id="todayStatus"></strong><p><button class="primary" data-go="journal">Open journal</button></p></div>
     <div class="card"><strong>On this day</strong><div id="onThisDay"></div></div>
@@ -93,7 +152,7 @@
     <div id="entries"></div>
   </section>
 
-  <section id="read" class="tab" hidden><h1>Read later</h1><div data-list="read"></div></section>
+  <section id="read" class="tab" hidden><h1>Books</h1><div data-list="read"></div></section>
   <section id="watch" class="tab" hidden><h1>Watch later</h1><div data-list="watch"></div></section>
 </main>
 
@@ -125,7 +184,7 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const $ = id => document.getElementById(id);
 
-let uid = null, entries = [], items = [], unsubs = [];
+let uid = null, entries = [], items = [], tasks = [], unsubs = [];
 
 // Local date as YYYY-MM-DD (not UTC)
 const ymd = (d = new Date()) =>
@@ -147,7 +206,7 @@ function show(tab) {
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.go === tab));
   window.scrollTo(0, 0);
   // Every visit to Read starts with Want to read open and the rest closed
-  if (tab === "read") lists.read?.reset();
+  if (tab === "read" && lists.read) { lists.read.reset(); findCovers(); }
 }
 document.querySelectorAll("[data-go]").forEach(n => n.onclick = () => show(n.dataset.go));
 
@@ -232,14 +291,54 @@ async function importGoodreads(file) {
       tags: "",
       created: Date.parse((b["Date Added"] || "").replaceAll("/", "-")) || Date.now(),
       ...statusData(shelves[b["Exclusive Shelf"]] || "to-read")
-    }));
+    }, {merge: true})); // keeps covers already found
     await batch.commit();
   }
   alert(`Imported ${books.length} books.`);
 }
 
+/* Covers: Goodreads exports have none, so look each book up once in Open Library and remember the result */
+const coverURL = i => safeUrl(i.coverUrl) || (i.coverId ? `https://covers.openlibrary.org/b/id/${Number(i.coverId)}-M.jpg` : "");
+function fillCover(box, i) {
+  const src = coverURL(i);
+  if (box.dataset.src === src && box.childNodes.length) return;
+  box.dataset.src = src;
+  const initials = (i.title || "?").split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+  if (!src) return box.replaceChildren(initials);
+  box.replaceChildren(el("img", {src, alt: "", loading: "lazy", onerror: () => box.replaceChildren(initials)}));
+}
+
+let fetching = false;
+const needsCover = i => i.type === "read" && i.coverId === undefined && !i.coverUrl;
+async function findCovers() {
+  if (fetching || !uid) return;
+  fetching = true;
+  const owner = uid, tried = new Set();
+  let errors = 0;
+  while (uid === owner && errors < 3 && !$("read").hidden) {
+    const waiting = items.filter(i => needsCover(i) && !tried.has(i.id));
+    const book = waiting.find(i => statusOf(i) === lists.read.current()) || waiting[0];
+    if (!book) break;
+    tried.add(book.id);
+    try {
+      const title = book.title.replace(/\s*\([^)]*\)\s*$/, "").split(":")[0].trim();
+      const q = new URLSearchParams({title, fields: "cover_i", limit: "5"});
+      if (book.author) q.set("author", book.author);
+      const res = await fetch("https://openlibrary.org/search.json?" + q);
+      if (!res.ok) throw new Error(res.status);
+      const found = (await res.json()).docs.find(d => d.cover_i);
+      if (uid !== owner) break;
+      await updateDoc(doc(db, "users", owner, "saved", book.id), {coverId: found ? found.cover_i : 0});
+      errors = 0;
+    } catch (e) { errors++; } // left unsaved, so it is retried next visit
+    await new Promise(r => setTimeout(r, 1200)); // stay well within Open Library's limits
+  }
+  fetching = false;
+}
+
 {
   const box = document.querySelector('[data-list="read"]');
+  const TABS = [["read", "Read"], ["to-read", "Want to read"], ["reading", "Currently reading"]];
   const title = el("input", {placeholder: "Title", required: true});
   const author = el("input", {placeholder: "Author (optional)"});
   const url = el("input", {placeholder: "Link (optional)", type: "url"});
@@ -249,49 +348,167 @@ async function importGoodreads(file) {
   const adder = el("details", {}, el("summary", {textContent: "＋ Add a book or article"}), el("div", {className: "card"}, form));
   const picker = el("input", {type: "file", accept: ".csv,text/csv", hidden: true});
   const importButton = el("button", {textContent: "Import Goodreads CSV", onclick: () => picker.click()});
-  picker.onchange = () => { if (picker.files[0]) importGoodreads(picker.files[0]).catch(fail); picker.value = ""; };
+  picker.onchange = () => { if (picker.files[0]) importGoodreads(picker.files[0]).then(findCovers).catch(fail); picker.value = ""; };
   const search = el("input", {type: "search", placeholder: "Search title or author"});
+  const seg = el("div", {className: "seg", role: "tablist"});
   const out = el("div");
-  let open = {"to-read": true};
+  let current = "to-read", shown = "";
+
+  const pick = key => { current = key; lists.read.render(); window.scrollTo(0, 0); findCovers(); };
+  TABS.forEach(([key]) => seg.append(el("button", {role: "tab", onclick: () => pick(key)})));
+
+  // Swipe left or right to move between the three lists
+  let start = null;
+  $("read").addEventListener("touchstart", e => {
+    start = e.touches.length === 1 && !e.target.closest("input,select") ? e.touches[0] : null;
+  }, {passive: true});
+  $("read").addEventListener("touchend", e => {
+    if (!start) return;
+    const dx = e.changedTouches[0].clientX - start.clientX, dy = e.changedTouches[0].clientY - start.clientY;
+    start = null;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+    const next = TABS[TABS.findIndex(t => t[0] === current) + (dx < 0 ? 1 : -1)];
+    if (next) pick(next[0]);
+  }, {passive: true});
 
   form.onsubmit = e => {
     e.preventDefault();
     addDoc(collection(db, "users", uid, "saved"), {type: "read", title: title.value.trim(), author: author.value.trim(),
-      url: url.value.trim(), tags: "", created: Date.now(), ...statusData(status.value)}).catch(fail);
+      url: url.value.trim(), tags: "", created: Date.now(), ...statusData(status.value)}).then(findCovers).catch(fail);
     form.reset();
     adder.open = false;
   };
   search.oninput = () => lists.read.render();
-  box.append(search, adder, out, el("p", {}, importButton), picker);
+  box.append(seg, search, adder, out, el("p", {}, importButton), picker,
+    el("p", {className: "muted", textContent: "Covers from Open Library."}));
 
   function bookCard(i) {
     const ref = doc(db, "users", uid, "saved", i.id);
-    const card = el("div", {className: "card"}, el("div", {className: "title text", textContent: i.title}));
-    const info = [i.author, i.rating ? "★ " + i.rating : "", statusOf(i) === "read" && i.dateRead ? "read " + i.dateRead : ""].filter(Boolean).join(" · ");
-    if (info) card.append(el("div", {className: "muted", textContent: info}));
-    if (safeUrl(i.url)) card.append(el("div", {}, el("a", {href: i.url, target: "_blank", rel: "noopener noreferrer", textContent: "Open link"})));
+    const cover = el("div", {className: "cover"});
+    cover.dataset.id = i.id;
+    fillCover(cover, i);
+    const info = el("div", {className: "info"}, el("div", {className: "title text", textContent: i.title}));
+    const line = [i.author, i.rating ? "★ " + i.rating : "", statusOf(i) === "read" && i.dateRead ? "read " + i.dateRead : ""].filter(Boolean).join(" · ");
+    if (line) info.append(el("div", {className: "muted", textContent: line}));
+    if (safeUrl(i.url)) info.append(el("a", {href: i.url, target: "_blank", rel: "noopener noreferrer", textContent: "Open link"}));
     const move = choose(statusOf(i));
     move.onchange = () => updateDoc(ref, {...statusData(move.value),
       ...(move.value === "read" ? {dateRead: ymd().replaceAll("-", "/")} : {})}).catch(fail);
-    card.append(el("div", {className: "row"}, move,
+    info.append(el("div", {className: "row"}, move,
+      el("button", {textContent: "Cover", onclick: () => {
+        const link = prompt("Paste an image link for this book's cover:");
+        if (link === null) return;
+        if (!safeUrl(link.trim())) return alert("The link needs to start with https://");
+        updateDoc(ref, {coverUrl: link.trim()}).catch(fail);
+      }}),
       el("button", {textContent: "Delete", onclick: () => confirm("Delete this item?") && deleteDoc(ref).catch(fail)})));
-    return card;
+    return el("div", {className: "card book"}, cover, info);
   }
 
   lists.read = {form, title, url,
-    reset() { open = {"to-read": true}; search.value = ""; adder.open = false; this.render(); },
+    current: () => current,
+    reset() { current = "to-read"; search.value = ""; adder.open = false; this.render(); },
     render() {
       const q = search.value.toLowerCase();
-      const books = items.filter(i => i.type === "read" && `${i.title} ${i.author || ""} ${i.tags || ""}`.toLowerCase().includes(q));
-      out.replaceChildren(...SECTIONS.map(([key, label]) => {
-        const mine = books.filter(i => statusOf(i) === key);
-        if (key === "read") mine.sort((a, b) => (b.dateRead || "").localeCompare(a.dateRead || ""));
-        const section = el("details", {className: key === "to-read" ? "highlight" : "", open: q ? mine.length > 0 : !!open[key]},
-          el("summary", {textContent: `${label} (${mine.length})`}), ...mine.map(bookCard));
-        section.querySelector("summary").onclick = () => { if (!search.value) open[key] = !section.open; };
-        return section;
-      }));
+      const all = items.filter(i => i.type === "read");
+      const books = all.filter(i => `${i.title} ${i.author || ""} ${i.tags || ""}`.toLowerCase().includes(q));
+      [...seg.children].forEach((b, n) => {
+        const [key, label] = TABS[n];
+        b.textContent = `${label} (${books.filter(i => statusOf(i) === key).length})`;
+        b.classList.toggle("on", key === current);
+        b.setAttribute("aria-selected", key === current);
+      });
+      // Only rebuild when something other than a cover changed, so the page doesn't jump while covers load
+      const signature = JSON.stringify([current, q, uid, all.map(i => [i.id, statusOf(i), i.title, i.author, i.rating, i.dateRead, i.url])]);
+      if (signature === shown) {
+        const byId = new Map(all.map(i => [i.id, i]));
+        out.querySelectorAll(".cover").forEach(c => byId.has(c.dataset.id) && fillCover(c, byId.get(c.dataset.id)));
+        return;
+      }
+      shown = signature;
+      const mine = books.filter(i => statusOf(i) === current);
+      if (current === "read") mine.sort((a, b) => (b.dateRead || "").localeCompare(a.dateRead || ""));
+      out.replaceChildren(...mine.map(bookCard));
+      if (!mine.length) out.append(el("p", {className: "muted", textContent: "Nothing here yet."}));
+      const unfinished = current === "read" ? books.filter(i => statusOf(i) === "dnf") : [];
+      if (unfinished.length) out.append(el("details", {}, el("summary", {textContent: `Did not finish (${unfinished.length})`}), ...unfinished.map(bookCard)));
     }};
+}
+
+/* ---------- Tasks and calendar ---------- */
+let filter = "All", selected = ymd(), month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+const shortDay = day => {
+  if (!day) return "";
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  return day === ymd() ? "Today" : day === ymd(tomorrow) ? "Tomorrow"
+    : new Date(day + "T00:00").toLocaleDateString("en-AU", {day: "numeric", month: "short"});
+};
+function taskRow(t) {
+  const ref = doc(db, "users", uid, "tasks", t.id);
+  return el("div", {className: "task" + (t.done ? " done" : "")},
+    el("button", {type: "button", className: "tick", ariaLabel: t.done ? "Mark not done" : "Mark done", textContent: t.done ? "✓" : "",
+      onclick: () => updateDoc(ref, {done: !t.done}).catch(fail)}),
+    el("div", {className: "name", textContent: t.title}),
+    el("span", {className: "muted", textContent: shortDay(t.due)}),
+    el("button", {type: "button", className: t.star ? "starred" : "", ariaLabel: "Star", textContent: t.star ? "★" : "☆",
+      onclick: () => updateDoc(ref, {star: !t.star}).catch(fail)}),
+    el("button", {type: "button", ariaLabel: "Delete", textContent: "×",
+      onclick: () => confirm("Delete this task?") && deleteDoc(ref).catch(fail)}));
+}
+const taskOrder = (a, b) => a.done - b.done || b.star - a.star || (a.due || "9999").localeCompare(b.due || "9999") || a.created - b.created;
+
+function renderTasks() {
+  const today = ymd();
+  const tests = {All: () => true, Today: t => !t.done && t.due && t.due <= today, // includes overdue
+    Upcoming: t => !t.done && t.due > today, Completed: t => t.done};
+  $("taskFilters").replaceChildren(...Object.keys(tests).map(name => el("button", {type: "button", textContent: name,
+    className: name === filter ? "on" : "", onclick: () => { filter = name; renderTasks(); }})));
+  const rows = uid ? tasks.filter(tests[filter]).sort(taskOrder) : [];
+  $("taskList").replaceChildren(...rows.map(taskRow));
+  if (!rows.length) $("taskList").append(el("p", {className: "muted", textContent: "No tasks here."}));
+}
+
+function renderCalendar() {
+  const first = new Date(month);
+  first.setDate(1 - month.getDay()); // back to the Sunday on or before the 1st
+  const arrow = (text, step) => el("button", {type: "button", className: "round", textContent: text, ariaLabel: step < 0 ? "Previous month" : "Next month",
+    onclick: () => { month = new Date(month.getFullYear(), month.getMonth() + step, 1); renderCalendar(); }});
+  const grid = el("div", {className: "cal"}, ..."SMTWTFS".split("").map(d => el("span", {textContent: d})));
+  const busy = new Set(tasks.filter(t => !t.done).map(t => t.due));
+  const weeks = Math.ceil((month.getDay() + new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()) / 7);
+  for (let n = 0; n < weeks * 7; n++) {
+    const d = new Date(first.getFullYear(), first.getMonth(), first.getDate() + n), key = ymd(d);
+    grid.append(el("button", {type: "button", textContent: d.getDate(),
+      className: [d.getMonth() !== month.getMonth() && "other", key === ymd() && "today", key === selected && "sel", busy.has(key) && "has"].filter(Boolean).join(" "),
+      onclick: () => { selected = key; $("taskDue").value = key; month = new Date(d.getFullYear(), d.getMonth(), 1); renderCalendar(); }}));
+  }
+  const due = uid ? tasks.filter(t => t.due === selected).sort(taskOrder) : [];
+  $("calendar").replaceChildren(
+    el("div", {className: "head"}, el("strong", {textContent: "Calendar"}), el("div", {className: "head"},
+      arrow("‹", -1), el("span", {textContent: month.toLocaleDateString("en-AU", {month: "long", year: "numeric"})}), arrow("›", 1))),
+    grid,
+    el("div", {className: "muted", style: "margin:10px 0 4px", textContent: (due.length ? "Due " : "Nothing due ") + shortDay(selected)}),
+    ...due.map(taskRow));
+}
+
+$("taskForm").onsubmit = e => {
+  e.preventDefault();
+  const title = $("taskTitle").value.trim();
+  if (!title) return;
+  addDoc(collection(db, "users", uid, "tasks"), {title, due: $("taskDue").value, done: false, star: false, created: Date.now()}).catch(fail);
+  $("taskTitle").value = "";
+};
+
+let clockDay = ymd();
+function tick() {
+  const now = new Date();
+  $("clock").textContent = now.toLocaleTimeString("en-AU", {hour: "2-digit", minute: "2-digit", hour12: false});
+  $("today").textContent = now.toLocaleDateString("en-AU", {weekday: "short", day: "numeric", month: "short"});
+  if (ymd(now) !== clockDay) { // past midnight
+    clockDay = selected = ymd(now);
+    month = new Date(now.getFullYear(), now.getMonth(), 1);
+    renderAll();
+  }
 }
 
 /* ---------- Journal (one entry per day) ---------- */
@@ -333,7 +550,7 @@ function renderEntries() {
 function renderHome() {
   const now = new Date(), today = ymd(now), days = new Set(entries.map(e => e.id));
   const hour = now.getHours();
-  $("greeting").textContent = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  $("greeting").textContent = hour < 12 ? "Good morning," : hour < 18 ? "Good afternoon," : "Good evening,";
 
   // Streak counts back from today, or from yesterday if today isn't written yet
   const d = new Date(now);
@@ -356,7 +573,7 @@ function renderHome() {
     ? latest.map(i => el("p", {}, `${i.type === "read" ? "Read" : "Watch"} · ${i.title}`))
     : [el("p", {className: "muted", textContent: "Nothing saved yet."})]));
 }
-const renderAll = () => { renderHome(); renderEntries(); Object.values(lists).forEach(l => l.render()); };
+const renderAll = () => { renderHome(); renderTasks(); renderCalendar(); renderEntries(); Object.values(lists).forEach(l => l.render()); };
 
 /* ---------- Sharing from iPhone: ?add=read&url=...&title=... ---------- */
 function handleShare() {
@@ -385,13 +602,14 @@ onAuthStateChanged(auth, user => {
   $("nav").hidden = !user;
   if (!user) {
     // Clear everything from the screen on sign-out
-    entries = []; items = []; renderAll();
-    $("entry").value = ""; $("password").value = "";
+    entries = []; items = []; tasks = []; renderAll();
+    $("entry").value = ""; $("password").value = ""; $("taskForm").reset();
     Object.values(lists).forEach(l => l.form.reset());
     document.querySelectorAll(".tab").forEach(s => s.hidden = true);
     return;
   }
   $("date").value = ymd();
+  $("taskDue").value = selected = ymd();
   dirty = false;
   if (!handleShare()) show("home");
   renderAll();
@@ -403,8 +621,15 @@ onAuthStateChanged(auth, user => {
   unsubs.push(onSnapshot(collection(db, "users", uid, "saved"), snap => {
     items = snap.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => b.created - a.created);
     renderAll();
+    if (!$("read").hidden) findCovers();
+  }, fail));
+  unsubs.push(onSnapshot(collection(db, "users", uid, "tasks"), snap => {
+    tasks = snap.docs.map(d => ({id: d.id, ...d.data()}));
+    renderTasks(); renderCalendar();
   }, fail));
 });
+tick();
+setInterval(tick, 10000);
 </script>
 </body>
 </html>
