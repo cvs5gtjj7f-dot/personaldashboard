@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dashboard">
+<title>My Dashboard</title>
+<style>
+  :root{--bg:#f4f4f7;--card:#fff;--text:#17171a;--muted:#6b6b76;--line:#e2e2e8;--accent:#4f46e5}
+  @media (prefers-color-scheme:dark){:root{--bg:#101013;--card:#1b1b20;--text:#f2f2f5;--muted:#9c9ca8;--line:#2e2e36;--accent:#8b85ff}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 -apple-system,system-ui,sans-serif}
+  main{max-width:640px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(90px + env(safe-area-inset-bottom))}
+  h1{font-size:1.6rem;margin:4px 0 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  input,textarea,button{font:inherit;font-size:16px;color:inherit}
+  input,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}
+  textarea{min-height:180px;resize:vertical}
+  button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;cursor:pointer}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .muted{color:var(--muted);font-size:.9rem}
+  .big{font-size:2rem;font-weight:700}
+  .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .grid .card{text-align:center;cursor:pointer}
+  .text{white-space:pre-wrap;overflow-wrap:anywhere}
+  .done .title{text-decoration:line-through;color:var(--muted)}
+  a{color:var(--accent);overflow-wrap:anywhere}
+  nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  nav button{flex:1;border:0;border-radius:0;background:none;color:var(--muted);font-size:.8rem;padding:10px 0}
+  nav button span{display:block;font-size:1.3rem}
+  nav button.active{color:var(--accent);font-weight:600}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <section id="login" hidden>
+    <h1>My Dashboard</h1>
+    <form id="loginForm" class="card">
+      <input id="email" type="email" placeholder="Email" autocomplete="username" required>
+      <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
+      <button class="primary">Sign in</button>
+    </form>
+  </section>
+
+  <section id="home" class="tab" hidden>
+    <h1 id="greeting"></h1>
+    <div class="grid">
+      <div class="card" data-go="journal"><div class="big" id="streak">0</div><div class="muted">day streak</div></div>
+      <div class="card" data-go="read"><div class="big" id="readCount">0</div><div class="muted">to read</div></div>
+      <div class="card" data-go="watch"><div class="big" id="watchCount">0</div><div class="muted">to watch</div></div>
+    </div>
+    <div class="card"><strong id="todayStatus"></strong><p><button class="primary" data-go="journal">Open journal</button></p></div>
+    <div class="card"><strong>On this day</strong><div id="onThisDay"></div></div>
+    <div class="card"><strong>Recently saved</strong><div id="recent"></div></div>
+    <button id="signOut">Sign out</button>
+  </section>
+
+  <section id="journal" class="tab" hidden>
+    <h1>Journal</h1>
+    <div class="card">
+      <input id="date" type="date">
+      <textarea id="entry" placeholder="How was your day?"></textarea>
+      <div class="row">
+        <button class="primary" id="saveEntry">Save</button>
+        <button id="deleteEntry">Delete</button>
+      </div>
+    </div>
+    <input id="search" type="search" placeholder="Search entries">
+    <div id="entries"></div>
+  </section>
+
+  <section id="read" class="tab" hidden><h1>Read later</h1><div data-list="read"></div></section>
+  <section id="watch" class="tab" hidden><h1>Watch later</h1><div data-list="watch"></div></section>
+</main>
+
+<nav id="nav" hidden>
+  <button data-go="home"><span>🏠</span>Home</button>
+  <button data-go="journal"><span>📔</span>Journal</button>
+  <button data-go="read"><span>📚</span>Read</button>
+  <button data-go="watch"><span>🎬</span>Watch</button>
+</nav>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
+import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
+
+// ▼▼▼ PASTE YOUR FIREBASE CONFIG HERE ▼▼▼
+const firebaseConfig = {
+  apiKey: "PASTE",
+  authDomain: "PASTE",
+  projectId: "PASTE",
+  storageBucket: "PASTE",
+  messagingSenderId: "PASTE",
+  appId: "PASTE"
+};
+// ▲▲▲ END OF CONFIG ▲▲▲
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const $ = id => document.getElementById(id);
+
+let uid = null, entries = [], items = [], unsubs = [];
+
+// Local date as YYYY-MM-DD (not UTC)
+const ymd = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const pretty = s => new Date(s + "T00:00").toLocaleDateString("en-AU", {weekday:"short", day:"numeric", month:"short", year:"numeric"});
+
+// Build elements with textContent so saved text is never run as code
+function el(tag, props = {}, ...kids) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...kids);
+  return node;
+}
+const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
+const link = u => el("a", {href: u, target: "_blank", rel: "noopener noreferrer", textContent: u});
+const fail = e => alert("Something went wrong: " + e.message);
+
+function show(tab) {
+  document.querySelectorAll(".tab").forEach(s => s.hidden = s.id !== tab);
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.go === tab));
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll("[data-go]").forEach(n => n.onclick = () => show(n.dataset.go));
+
+/* ---------- Read and Watch lists ---------- */
+const lists = {};
+document.querySelectorAll("[data-list]").forEach(box => {
+  const type = box.dataset.list;
+  const title = el("input", {placeholder: "Title", required: true});
+  const url = el("input", {placeholder: "Link (optional)", type: "url"});
+  const tags = el("input", {placeholder: "Tags (optional)"});
+  const form = el("form", {className: "card"}, title, url, tags, el("button", {className: "primary", textContent: "Add"}));
+  const filter = el("input", {type: "search", placeholder: "Search title or tags"});
+  const toggle = el("button", {textContent: "Show finished"});
+  const out = el("div");
+  let showDone = false;
+  form.onsubmit = e => {
+    e.preventDefault();
+    addDoc(collection(db, "users", uid, "saved"),
+      {type, title: title.value.trim(), url: url.value.trim(), tags: tags.value.trim(), done: false, created: Date.now()}).catch(fail);
+    form.reset();
+  };
+  filter.oninput = () => lists[type].render();
+  toggle.onclick = () => { showDone = !showDone; toggle.textContent = showDone ? "Hide finished" : "Show finished"; lists[type].render(); };
+  box.append(form, filter, el("p", {}, toggle), out);
+
+  lists[type] = {form, title, url, render() {
+    const q = filter.value.toLowerCase();
+    const rows = items.filter(i => i.type === type && (showDone || !i.done) && `${i.title} ${i.tags}`.toLowerCase().includes(q));
+    out.replaceChildren(...rows.map(i => {
+      const ref = doc(db, "users", uid, "saved", i.id);
+      const card = el("div", {className: "card" + (i.done ? " done" : "")}, el("div", {className: "title text", textContent: i.title}));
+      if (safeUrl(i.url)) card.append(link(i.url));
+      if (i.tags) card.append(el("div", {className: "muted", textContent: i.tags}));
+      card.append(el("div", {className: "row"},
+        el("button", {textContent: i.done ? "Move back" : "Finished", onclick: () => updateDoc(ref, {done: !i.done}).catch(fail)}),
+        el("button", {textContent: "Delete", onclick: () => confirm("Delete this item?") && deleteDoc(ref).catch(fail)})));
+      return card;
+    }));
+    if (!rows.length) out.append(el("p", {className: "muted", textContent: "Nothing here yet."}));
+  }};
+});
+
+/* ---------- Journal (one entry per day) ---------- */
+let dirty = false;
+function loadEntry() {
+  const found = entries.find(e => e.id === $("date").value);
+  $("entry").value = found ? found.text : "";
+  dirty = false;
+}
+$("entry").oninput = () => dirty = true;
+$("date").onchange = loadEntry;
+$("saveEntry").onclick = () => {
+  const day = $("date").value, text = $("entry").value.trim();
+  if (!day || !text) return alert("Pick a date and write something first.");
+  dirty = false;
+  setDoc(doc(db, "users", uid, "journal", day), {text, updated: Date.now()})
+    .then(() => { $("saveEntry").textContent = "Saved ✓"; setTimeout(() => $("saveEntry").textContent = "Save", 1500); })
+    .catch(e => { dirty = true; fail(e); });
+};
+$("deleteEntry").onclick = () => {
+  const day = $("date").value;
+  if (day && confirm("Delete the entry for " + pretty(day) + "?")) {
+    dirty = false;
+    $("entry").value = "";
+    deleteDoc(doc(db, "users", uid, "journal", day)).catch(fail);
+  }
+};
+$("search").oninput = renderEntries;
+
+function renderEntries() {
+  const q = $("search").value.toLowerCase();
+  $("entries").replaceChildren(...entries.filter(e => e.text.toLowerCase().includes(q)).map(e =>
+    el("div", {className: "card", onclick: () => { $("date").value = e.id; loadEntry(); window.scrollTo(0, 0); }},
+      el("strong", {textContent: pretty(e.id)}),
+      el("div", {className: "text muted", textContent: e.text.length > 160 ? e.text.slice(0, 160) + "…" : e.text}))));
+}
+
+/* ---------- Home ---------- */
+function renderHome() {
+  const now = new Date(), today = ymd(now), days = new Set(entries.map(e => e.id));
+  const hour = now.getHours();
+  $("greeting").textContent = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+
+  // Streak counts back from today, or from yesterday if today isn't written yet
+  const d = new Date(now);
+  if (!days.has(today)) d.setDate(d.getDate() - 1);
+  let streak = 0;
+  while (days.has(ymd(d))) { streak++; d.setDate(d.getDate() - 1); }
+  $("streak").textContent = streak;
+
+  $("readCount").textContent = items.filter(i => i.type === "read" && !i.done).length;
+  $("watchCount").textContent = items.filter(i => i.type === "watch" && !i.done).length;
+  $("todayStatus").textContent = days.has(today) ? "Today's entry is written ✓" : "You haven't written today";
+
+  const past = entries.filter(e => e.id.slice(5) === today.slice(5) && e.id < today);
+  $("onThisDay").replaceChildren(...(past.length
+    ? past.map(e => el("p", {className: "text", textContent: `${e.id.slice(0,4)}: ${e.text}`}))
+    : [el("p", {className: "muted", textContent: "Entries from past years will appear here."})]));
+
+  const latest = items.filter(i => !i.done).slice(0, 3);
+  $("recent").replaceChildren(...(latest.length
+    ? latest.map(i => el("p", {}, `${i.type === "read" ? "📚" : "🎬"} ${i.title}`))
+    : [el("p", {className: "muted", textContent: "Nothing saved yet."})]));
+}
+const renderAll = () => { renderHome(); renderEntries(); Object.values(lists).forEach(l => l.render()); };
+
+/* ---------- Sharing from iPhone: ?add=read&url=...&title=... ---------- */
+function handleShare() {
+  const p = new URLSearchParams(location.search), type = p.get("add");
+  if (!lists[type]) return false;
+  lists[type].url.value = p.get("url") || "";
+  lists[type].title.value = p.get("title") || "";
+  history.replaceState(null, "", location.pathname);
+  show(type);
+  return true;
+}
+
+/* ---------- Sign in ---------- */
+$("loginForm").onsubmit = e => {
+  e.preventDefault();
+  signInWithEmailAndPassword(auth, $("email").value, $("password").value).catch(fail);
+};
+$("signOut").onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, user => {
+  unsubs.forEach(u => u()); unsubs = [];
+  uid = user ? user.uid : null;
+  $("login").hidden = !!user;
+  $("nav").hidden = !user;
+  if (!user) {
+    // Clear everything from the screen on sign-out
+    entries = []; items = []; renderAll();
+    $("entry").value = ""; $("password").value = "";
+    Object.values(lists).forEach(l => l.form.reset());
+    document.querySelectorAll(".tab").forEach(s => s.hidden = true);
+    return;
+  }
+  $("date").value = ymd();
+  dirty = false;
+  if (!handleShare()) show("home");
+  renderAll();
+  unsubs.push(onSnapshot(collection(db, "users", uid, "journal"), snap => {
+    entries = snap.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => b.id.localeCompare(a.id));
+    if (!dirty) loadEntry();
+    renderAll();
+  }, fail));
+  unsubs.push(onSnapshot(collection(db, "users", uid, "saved"), snap => {
+    items = snap.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => b.created - a.created);
+    renderAll();
+  }, fail));
+});
+</script>
+</body>
+</html>
