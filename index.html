@@ -11,6 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
 <title>My Dashboard</title>
 <style>
   :root{color-scheme:dark;--bg:#0A0F14;--teal-deep:#0F3D3E;--teal:#2E6F73;--mute:#7FB3B8;--ink:#EADCC8;--accent:#C6601F;
@@ -70,20 +72,21 @@
   .cal button.today{border:1px solid var(--accent)}
   .cal button.sel{background:var(--accent);color:var(--bg);font-weight:700}
   .cal button.has::after{content:"";position:absolute;left:50%;bottom:4px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
-  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
-  .chips button{min-height:34px;padding:0 12px;font-size:13px;background:none;color:var(--mute)}
-  .chips button.on{background:var(--teal);color:var(--ink)}
-  .task{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:6px 0}
-  .task .name{flex:1;min-width:0;overflow-wrap:anywhere}
-  .task.done .name{text-decoration:line-through;color:var(--mute)}
-  .task button{min-height:36px;min-width:30px;padding:0;background:none;border:0;color:var(--mute);font-size:18px}
-  .task button.tick{min-width:22px;width:22px;height:22px;min-height:22px;border:2px solid var(--teal);font-size:12px;color:var(--ink)}
-  .task.done button.tick{background:var(--teal)}
-  .task button.starred{color:var(--accent)}
-  .taskform{display:flex;gap:8px;flex-wrap:wrap}
-  .taskform input{margin:0;width:auto}
-  .taskform input[type=text]{flex:1 1 100%}
-  .taskform input[type=date]{flex:1;-webkit-appearance:none;min-width:0}
+  .note{display:flex;align-items:flex-start;gap:10px;border-top:1px solid var(--line);padding:10px 0}
+  .note .text{flex:1;min-width:0;cursor:pointer}
+  #noteText,#noteEdit{min-height:70px}
+  #noteText{margin-top:10px}
+  button.minus{flex:none;width:32px;height:32px;min-height:32px;padding:0;border-color:var(--accent);color:var(--accent);background:none;font-size:20px;line-height:1}
+  .quote{text-align:center;padding:14px 18px}
+  .quote q{display:block;font-size:17px;font-weight:500;margin-bottom:4px}
+  .now{display:flex;align-items:center;gap:14px}
+  .now .icon{font-size:40px}
+  .days{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+  .titlebar{position:relative}
+  button.plus{position:absolute;right:0;top:4px;width:44px;height:44px;padding:0;border:0;background:var(--accent);color:var(--bg);font-size:28px;font-weight:400;line-height:1}
+  dialog{width:min(92vw,420px);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:24px;padding:18px}
+  dialog::backdrop{background:rgba(0,0,0,.65)}
+  dialog h2{font-size:18px;margin:0 0 12px}
   .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:3px;margin-bottom:12px}
   .seg button{flex:1;min-height:42px;border:0;background:none;color:var(--mute);padding:0 4px;font-size:14px}
   .seg button.on{background:var(--accent);color:var(--bg)}
@@ -92,8 +95,8 @@
   .cover img{width:100%;height:100%;object-fit:cover}
   .info{flex:1;min-width:0}
   .book .row{margin-top:8px}
-  .book .row select{flex:1 1 100%}
-  .book .row button{min-height:36px;padding:0 14px;font-size:13px}
+  .book .row{flex-wrap:nowrap}
+  .book .row select{flex:1;min-width:0}
   #read{min-height:75vh}
   [hidden]{display:none!important}
 </style>
@@ -110,8 +113,9 @@
   </section>
 
   <section id="home" class="tab" hidden>
+    <div class="card quote"><q id="quote"></q><div class="muted" id="quoteBy"></div></div>
     <div class="hello">
-      <div><h1><span id="greeting" style="color:var(--ink)"></span><span>Sarthak 👋</span></h1><div class="muted">Plan · Read · Reflect</div></div>
+      <div><h1><span id="greeting" style="color:var(--ink)"></span><span>Sar</span></h1><div class="muted">Plan · Read · Reflect</div></div>
       <div class="clock"><div class="big" id="clock"></div><div class="muted" id="today"></div></div>
     </div>
     <div class="grid">
@@ -119,17 +123,16 @@
       <div class="card" data-go="read"><div class="big" id="readCount">0</div><div class="muted">to read</div></div>
       <div class="card" data-go="watch"><div class="big" id="watchCount">0</div><div class="muted">to watch</div></div>
     </div>
+    <div class="card" id="weather"><strong>Melbourne weather</strong><p class="muted">Loading…</p></div>
     <div class="duo">
       <div class="card" id="calendar"></div>
-      <div class="card" id="tasks">
-        <div class="head"><strong>My tasks</strong></div>
-        <div class="chips" id="taskFilters"></div>
-        <div id="taskList"></div>
-        <form id="taskForm" class="taskform">
-          <input id="taskTitle" type="text" placeholder="New task" required>
-          <input id="taskDue" type="date" aria-label="Due date">
-          <button class="primary">＋ Add</button>
+      <div class="card">
+        <div class="head"><strong>Notes</strong></div>
+        <form id="noteForm">
+          <textarea id="noteText" placeholder="Write a note" required></textarea>
+          <button class="primary">Add note</button>
         </form>
+        <div id="noteList"></div>
       </div>
     </div>
     <div class="card"><strong id="todayStatus"></strong><p><button class="primary" data-go="journal">Open journal</button></p></div>
@@ -152,8 +155,13 @@
     <div id="entries"></div>
   </section>
 
-  <section id="read" class="tab" hidden><h1>Books</h1><div data-list="read"></div></section>
+  <section id="read" class="tab" hidden><div class="titlebar"><h1>Books</h1><button type="button" class="plus" id="addBook" aria-label="Add a book">＋</button></div><div data-list="read"></div></section>
   <section id="watch" class="tab" hidden><h1>Watch later</h1><div data-list="watch"></div></section>
+  <dialog id="noteDialog">
+    <h2>Edit note</h2>
+    <textarea id="noteEdit"></textarea>
+    <div class="row"><button type="button" class="primary" id="noteSave">Save</button><button type="button" id="noteCancel">Cancel</button></div>
+  </dialog>
 </main>
 
 <nav id="nav" hidden>
@@ -184,7 +192,7 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const $ = id => document.getElementById(id);
 
-let uid = null, entries = [], items = [], tasks = [], unsubs = [];
+let uid = null, entries = [], items = [], notes = [], unsubs = [];
 
 // Local date as YYYY-MM-DD (not UTC)
 const ymd = (d = new Date()) =>
@@ -345,7 +353,9 @@ async function findCovers() {
   const choose = value => el("select", {}, ...SECTIONS.map(([v, label]) => el("option", {value: v, textContent: label, selected: v === value})));
   const status = choose("to-read");
   const form = el("form", {}, title, author, url, status, el("button", {className: "primary", textContent: "Add"}));
-  const adder = el("details", {}, el("summary", {textContent: "＋ Add a book or article"}), el("div", {className: "card"}, form));
+  form.append(el("button", {type: "button", textContent: "Cancel", onclick: () => adder.close()}));
+  const adder = el("dialog", {}, el("h2", {textContent: "Add a book"}), form);
+  $("addBook").onclick = () => adder.showModal();
   const picker = el("input", {type: "file", accept: ".csv,text/csv", hidden: true});
   const importButton = el("button", {textContent: "Import Goodreads CSV", onclick: () => picker.click()});
   picker.onchange = () => { if (picker.files[0]) importGoodreads(picker.files[0]).then(findCovers).catch(fail); picker.value = ""; };
@@ -376,7 +386,7 @@ async function findCovers() {
     addDoc(collection(db, "users", uid, "saved"), {type: "read", title: title.value.trim(), author: author.value.trim(),
       url: url.value.trim(), tags: "", created: Date.now(), ...statusData(status.value)}).then(findCovers).catch(fail);
     form.reset();
-    adder.open = false;
+    adder.close();
   };
   search.oninput = () => lists.read.render();
   box.append(seg, search, adder, out, el("p", {}, importButton), picker,
@@ -395,19 +405,14 @@ async function findCovers() {
     move.onchange = () => updateDoc(ref, {...statusData(move.value),
       ...(move.value === "read" ? {dateRead: ymd().replaceAll("-", "/")} : {})}).catch(fail);
     info.append(el("div", {className: "row"}, move,
-      el("button", {textContent: "Cover", onclick: () => {
-        const link = prompt("Paste an image link for this book's cover:");
-        if (link === null) return;
-        if (!safeUrl(link.trim())) return alert("The link needs to start with https://");
-        updateDoc(ref, {coverUrl: link.trim()}).catch(fail);
-      }}),
-      el("button", {textContent: "Delete", onclick: () => confirm("Delete this item?") && deleteDoc(ref).catch(fail)})));
+      el("button", {type: "button", className: "minus", textContent: "−", ariaLabel: "Delete " + i.title,
+        onclick: () => confirm("Delete this book?") && deleteDoc(ref).catch(fail)})));
     return el("div", {className: "card book"}, cover, info);
   }
 
-  lists.read = {form, title, url,
+  lists.read = {form, title, url, dialog: adder,
     current: () => current,
-    reset() { current = "to-read"; search.value = ""; adder.open = false; this.render(); },
+    reset() { current = "to-read"; search.value = ""; adder.close(); this.render(); },
     render() {
       const q = search.value.toLowerCase();
       const all = items.filter(i => i.type === "read");
@@ -435,69 +440,125 @@ async function findCovers() {
     }};
 }
 
-/* ---------- Tasks and calendar ---------- */
-let filter = "All", selected = ymd(), month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-const shortDay = day => {
-  if (!day) return "";
-  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
-  return day === ymd() ? "Today" : day === ymd(tomorrow) ? "Tomorrow"
-    : new Date(day + "T00:00").toLocaleDateString("en-AU", {day: "numeric", month: "short"});
-};
-function taskRow(t) {
-  const ref = doc(db, "users", uid, "tasks", t.id);
-  return el("div", {className: "task" + (t.done ? " done" : "")},
-    el("button", {type: "button", className: "tick", ariaLabel: t.done ? "Mark not done" : "Mark done", textContent: t.done ? "✓" : "",
-      onclick: () => updateDoc(ref, {done: !t.done}).catch(fail)}),
-    el("div", {className: "name", textContent: t.title}),
-    el("span", {className: "muted", textContent: shortDay(t.due)}),
-    el("button", {type: "button", className: t.star ? "starred" : "", ariaLabel: "Star", textContent: t.star ? "★" : "☆",
-      onclick: () => updateDoc(ref, {star: !t.star}).catch(fail)}),
-    el("button", {type: "button", ariaLabel: "Delete", textContent: "×",
-      onclick: () => confirm("Delete this task?") && deleteDoc(ref).catch(fail)}));
-}
-const taskOrder = (a, b) => a.done - b.done || b.star - a.star || (a.due || "9999").localeCompare(b.due || "9999") || a.created - b.created;
-
-function renderTasks() {
-  const today = ymd();
-  const tests = {All: () => true, Today: t => !t.done && t.due && t.due <= today, // includes overdue
-    Upcoming: t => !t.done && t.due > today, Completed: t => t.done};
-  $("taskFilters").replaceChildren(...Object.keys(tests).map(name => el("button", {type: "button", textContent: name,
-    className: name === filter ? "on" : "", onclick: () => { filter = name; renderTasks(); }})));
-  const rows = uid ? tasks.filter(tests[filter]).sort(taskOrder) : [];
-  $("taskList").replaceChildren(...rows.map(taskRow));
-  if (!rows.length) $("taskList").append(el("p", {className: "muted", textContent: "No tasks here."}));
-}
-
+/* ---------- Calendar (dots mark days with a journal entry) ---------- */
+let selected = ymd(), month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 function renderCalendar() {
   const first = new Date(month);
   first.setDate(1 - month.getDay()); // back to the Sunday on or before the 1st
   const arrow = (text, step) => el("button", {type: "button", className: "round", textContent: text, ariaLabel: step < 0 ? "Previous month" : "Next month",
     onclick: () => { month = new Date(month.getFullYear(), month.getMonth() + step, 1); renderCalendar(); }});
   const grid = el("div", {className: "cal"}, ..."SMTWTFS".split("").map(d => el("span", {textContent: d})));
-  const busy = new Set(tasks.filter(t => !t.done).map(t => t.due));
+  const written = new Set(entries.map(e => e.id));
   const weeks = Math.ceil((month.getDay() + new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()) / 7);
   for (let n = 0; n < weeks * 7; n++) {
     const d = new Date(first.getFullYear(), first.getMonth(), first.getDate() + n), key = ymd(d);
     grid.append(el("button", {type: "button", textContent: d.getDate(),
-      className: [d.getMonth() !== month.getMonth() && "other", key === ymd() && "today", key === selected && "sel", busy.has(key) && "has"].filter(Boolean).join(" "),
-      onclick: () => { selected = key; $("taskDue").value = key; month = new Date(d.getFullYear(), d.getMonth(), 1); renderCalendar(); }}));
+      className: [d.getMonth() !== month.getMonth() && "other", key === ymd() && "today", key === selected && "sel", written.has(key) && "has"].filter(Boolean).join(" "),
+      onclick: () => { selected = key; month = new Date(d.getFullYear(), d.getMonth(), 1); renderCalendar(); }}));
   }
-  const due = uid ? tasks.filter(t => t.due === selected).sort(taskOrder) : [];
+  const entry = entries.find(e => e.id === selected);
   $("calendar").replaceChildren(
     el("div", {className: "head"}, el("strong", {textContent: "Calendar"}), el("div", {className: "head"},
       arrow("‹", -1), el("span", {textContent: month.toLocaleDateString("en-AU", {month: "long", year: "numeric"})}), arrow("›", 1))),
     grid,
-    el("div", {className: "muted", style: "margin:10px 0 4px", textContent: (due.length ? "Due " : "Nothing due ") + shortDay(selected)}),
-    ...due.map(taskRow));
+    el("p", {className: "muted", textContent: entry ? entry.text.slice(0, 120) + (entry.text.length > 120 ? "…" : "") : "No journal entry on " + pretty(selected)}),
+    el("button", {type: "button", textContent: entry ? "Open entry" : "Write entry",
+      onclick: () => { $("date").value = selected; loadEntry(); show("journal"); }}));
 }
 
-$("taskForm").onsubmit = e => {
+/* ---------- Notes ---------- */
+let editing = null;
+function renderNotes() {
+  $("noteList").replaceChildren(...notes.map(n => {
+    const ref = doc(db, "users", uid, "notes", n.id);
+    return el("div", {className: "note"},
+      el("div", {className: "text", textContent: n.text, onclick: () => { editing = n.id; $("noteEdit").value = n.text; $("noteDialog").showModal(); }}),
+      el("button", {type: "button", className: "minus", textContent: "−", ariaLabel: "Delete note",
+        onclick: () => confirm("Delete this note?") && deleteDoc(ref).catch(fail)}));
+  }));
+}
+$("noteForm").onsubmit = e => {
   e.preventDefault();
-  const title = $("taskTitle").value.trim();
-  if (!title) return;
-  addDoc(collection(db, "users", uid, "tasks"), {title, due: $("taskDue").value, done: false, star: false, created: Date.now()}).catch(fail);
-  $("taskTitle").value = "";
+  const text = $("noteText").value.trim();
+  if (!text) return;
+  addDoc(collection(db, "users", uid, "notes"), {text, created: Date.now()}).catch(fail);
+  $("noteText").value = "";
 };
+$("noteSave").onclick = () => {
+  const text = $("noteEdit").value.trim();
+  if (!text) return alert("A note can't be empty. Use − to delete it.");
+  updateDoc(doc(db, "users", uid, "notes", editing), {text}).catch(fail);
+  $("noteDialog").close();
+};
+$("noteCancel").onclick = () => $("noteDialog").close();
+
+/* ---------- Daily quote ---------- */
+const QUOTES = [
+  ["The journey of a thousand miles begins with a single step.", "Lao Tzu"],
+  ["Well done is better than well said.", "Benjamin Franklin"],
+  ["We suffer more often in imagination than in reality.", "Seneca"],
+  ["No great thing is created suddenly.", "Epictetus"],
+  ["The best way out is always through.", "Robert Frost"],
+  ["Fall seven times, stand up eight.", "Japanese proverb"],
+  ["Do what you can, with what you have, where you are.", "Theodore Roosevelt"],
+  ["Nothing great was ever achieved without enthusiasm.", "Ralph Waldo Emerson"],
+  ["Energy and persistence conquer all things.", "Benjamin Franklin"],
+  ["Waste no more time arguing what a good person should be. Be one.", "Marcus Aurelius"],
+  ["Fortune favours the bold.", "Latin proverb"],
+  ["Dripping water hollows out stone.", "Ovid"],
+  ["First say to yourself what you would be; then do what you have to do.", "Epictetus"],
+  ["A smooth sea never made a skilled sailor.", "Proverb"],
+  ["Little by little, one travels far.", "Proverb"],
+  ["He who has a why to live can bear almost any how.", "Friedrich Nietzsche"],
+  ["Lost time is never found again.", "Benjamin Franklin"],
+  ["Well begun is half done.", "Proverb"],
+  ["It is not that we have a short time to live, but that we waste much of it.", "Seneca"],
+  ["The secret of getting ahead is getting started.", "Attributed to Mark Twain"],
+  ["Practice makes progress.", "Proverb"],
+  ["The best time to plant a tree was twenty years ago. The second best is now.", "Proverb"],
+  ["What stands in the way becomes the way.", "After Marcus Aurelius"],
+  ["Act as if what you do makes a difference. It does.", "Attributed to William James"],
+  ["Slow and steady wins the race.", "Aesop's fable"],
+  ["Where there is a will, there is a way.", "Proverb"],
+  ["Every day is a fresh start.", "Proverb"],
+  ["Small deeds done are better than great deeds planned.", "Peter Marshall"],
+  ["Begin, be bold, and venture to be wise.", "Horace"],
+  ["Courage is grace under pressure.", "Ernest Hemingway"]
+];
+function renderQuote() {
+  const now = new Date(), dayNumber = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5);
+  const [text, by] = QUOTES[dayNumber % QUOTES.length];
+  $("quote").textContent = text;
+  $("quoteBy").textContent = by;
+}
+
+/* ---------- Weather (Open-Meteo, no key needed) ---------- */
+const SKY = code => code === 0 ? ["☀️", "Clear"] : code <= 2 ? ["⛅", "Partly cloudy"] : code === 3 ? ["☁️", "Cloudy"]
+  : code <= 48 ? ["🌫️", "Fog"] : code <= 67 ? ["🌧️", "Rain"] : code <= 77 ? ["🌨️", "Snow"]
+  : code <= 82 ? ["🌦️", "Showers"] : code <= 86 ? ["🌨️", "Snow showers"] : ["⛈️", "Storms"];
+let weatherAt = 0;
+async function loadWeather() {
+  if (Date.now() - weatherAt < 15 * 60000) return;
+  weatherAt = Date.now();
+  const head = el("strong", {textContent: "Melbourne weather"});
+  try {
+    const res = await fetch("https://api.open-meteo.com/v1/forecast?latitude=-37.81&longitude=144.96&current=temperature_2m,apparent_temperature,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Australia%2FMelbourne&forecast_days=4");
+    if (!res.ok) throw new Error(res.status);
+    const {current: c, daily: d} = await res.json();
+    const deg = n => Math.round(n) + "°", [icon, label] = SKY(c.weather_code);
+    $("weather").replaceChildren(head,
+      el("div", {className: "now"}, el("div", {className: "icon", textContent: icon}), el("div", {className: "big", textContent: deg(c.temperature_2m)}),
+        el("div", {}, el("div", {textContent: label}), el("div", {className: "muted", textContent: `Feels ${deg(c.apparent_temperature)} · H ${deg(d.temperature_2m_max[0])} L ${deg(d.temperature_2m_min[0])} · Rain ${d.precipitation_probability_max[0]}%`}))),
+      el("div", {className: "days"}, ...[1, 2, 3].map(n => el("div", {},
+        el("div", {className: "muted", textContent: new Date(d.time[n] + "T00:00").toLocaleDateString("en-AU", {weekday: "short"})}),
+        el("div", {textContent: SKY(d.weather_code[n])[0]}),
+        el("div", {textContent: `${deg(d.temperature_2m_max[n])} / ${deg(d.temperature_2m_min[n])}`})))),
+      el("div", {className: "muted", textContent: "Data by Open-Meteo.com"}));
+  } catch (e) {
+    weatherAt = 0; // try again on the next tick
+    $("weather").replaceChildren(head, el("p", {className: "muted", textContent: "Weather is unavailable right now."}));
+  }
+}
 
 let clockDay = ymd();
 function tick() {
@@ -509,6 +570,8 @@ function tick() {
     month = new Date(now.getFullYear(), now.getMonth(), 1);
     renderAll();
   }
+  renderQuote();
+  loadWeather();
 }
 
 /* ---------- Journal (one entry per day) ---------- */
@@ -573,7 +636,7 @@ function renderHome() {
     ? latest.map(i => el("p", {}, `${i.type === "read" ? "Read" : "Watch"} · ${i.title}`))
     : [el("p", {className: "muted", textContent: "Nothing saved yet."})]));
 }
-const renderAll = () => { renderHome(); renderTasks(); renderCalendar(); renderEntries(); Object.values(lists).forEach(l => l.render()); };
+const renderAll = () => { renderHome(); renderCalendar(); renderNotes(); renderEntries(); Object.values(lists).forEach(l => l.render()); };
 
 /* ---------- Sharing from iPhone: ?add=read&url=...&title=... ---------- */
 function handleShare() {
@@ -583,8 +646,7 @@ function handleShare() {
   lists[type].title.value = p.get("title") || "";
   history.replaceState(null, "", location.pathname);
   show(type);
-  const panel = lists[type].form.closest("details");
-  if (panel) panel.open = true;
+  lists[type].dialog?.showModal();
   return true;
 }
 
@@ -602,14 +664,14 @@ onAuthStateChanged(auth, user => {
   $("nav").hidden = !user;
   if (!user) {
     // Clear everything from the screen on sign-out
-    entries = []; items = []; tasks = []; renderAll();
-    $("entry").value = ""; $("password").value = ""; $("taskForm").reset();
+    entries = []; items = []; notes = []; renderAll();
+    $("entry").value = ""; $("password").value = ""; $("noteForm").reset(); $("noteEdit").value = ""; $("noteDialog").close(); lists.read.dialog.close();
     Object.values(lists).forEach(l => l.form.reset());
     document.querySelectorAll(".tab").forEach(s => s.hidden = true);
     return;
   }
   $("date").value = ymd();
-  $("taskDue").value = selected = ymd();
+  selected = ymd();
   dirty = false;
   if (!handleShare()) show("home");
   renderAll();
@@ -623,13 +685,14 @@ onAuthStateChanged(auth, user => {
     renderAll();
     if (!$("read").hidden) findCovers();
   }, fail));
-  unsubs.push(onSnapshot(collection(db, "users", uid, "tasks"), snap => {
-    tasks = snap.docs.map(d => ({id: d.id, ...d.data()}));
-    renderTasks(); renderCalendar();
+  unsubs.push(onSnapshot(collection(db, "users", uid, "notes"), snap => {
+    notes = snap.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => b.created - a.created);
+    renderNotes();
   }, fail));
 });
 tick();
 setInterval(tick, 10000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
 </script>
 </body>
 </html>
