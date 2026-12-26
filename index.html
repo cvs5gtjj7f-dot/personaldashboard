@@ -31,6 +31,11 @@
   nav button{flex:1;border:0;border-radius:0;background:none;color:var(--muted);font-size:.8rem;padding:10px 0}
   nav button span{display:block;font-size:1.3rem}
   nav button.active{color:var(--accent);font-weight:600}
+  details{margin-bottom:12px}
+  summary{cursor:pointer;font-weight:700;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:8px}
+  details.highlight summary{background:var(--accent);border-color:var(--accent);color:#fff}
+  details.highlight .card{border-color:var(--accent);border-left-width:5px}
+  select{font:inherit;font-size:16px;color:inherit;width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -86,16 +91,16 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
-import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
+import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 // ▼▼▼ PASTE YOUR FIREBASE CONFIG HERE ▼▼▼
 const firebaseConfig = {
-  apiKey: "AIzaSyBSRcfy7RmJIM-N1Kj_2htJUjEd975_GV4",
-  authDomain: "mypersonaldashboard-3c4b7.firebaseapp.com",
-  projectId: "mypersonaldashboard-3c4b7",
-  storageBucket: "mypersonaldashboard-3c4b7.firebasestorage.app",
-  messagingSenderId: "694781329113",
-  appId: "1:694781329113:web:7f207045f2ae76cc5e08c8"
+  apiKey: "PASTE",
+  authDomain: "PASTE",
+  projectId: "PASTE",
+  storageBucket: "PASTE",
+  messagingSenderId: "PASTE",
+  appId: "PASTE"
 };
 // ▲▲▲ END OF CONFIG ▲▲▲
 
@@ -125,12 +130,14 @@ function show(tab) {
   document.querySelectorAll(".tab").forEach(s => s.hidden = s.id !== tab);
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.go === tab));
   window.scrollTo(0, 0);
+  // Every visit to Read starts with Want to read open and the rest closed
+  if (tab === "read") lists.read?.reset();
 }
 document.querySelectorAll("[data-go]").forEach(n => n.onclick = () => show(n.dataset.go));
 
 /* ---------- Read and Watch lists ---------- */
 const lists = {};
-document.querySelectorAll("[data-list]").forEach(box => {
+document.querySelectorAll('[data-list="watch"]').forEach(box => {
   const type = box.dataset.list;
   const title = el("input", {placeholder: "Title", required: true});
   const url = el("input", {placeholder: "Link (optional)", type: "url"});
@@ -166,6 +173,110 @@ document.querySelectorAll("[data-list]").forEach(box => {
     if (!rows.length) out.append(el("p", {className: "muted", textContent: "Nothing here yet."}));
   }};
 });
+
+/* ---------- Books ---------- */
+const SECTIONS = [["to-read", "Want to read"], ["reading", "Currently reading"], ["read", "Read"], ["dnf", "Did not finish"]];
+const statusOf = i => i.status || (i.done ? "read" : "to-read"); // items added before sections existed
+const statusData = status => ({status, done: status === "read" || status === "dnf"});
+
+// Handles quoted fields containing commas, quotes and line breaks
+function parseCSV(text) {
+  const rows = [[""]];
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i], row = rows[rows.length - 1];
+    if (quoted) {
+      if (c !== '"') row[row.length - 1] += c;
+      else if (text[i + 1] === '"') { row[row.length - 1] += '"'; i++; }
+      else quoted = false;
+    }
+    else if (c === '"') quoted = true;
+    else if (c === ",") row.push("");
+    else if (c === "\n") rows.push([""]);
+    else if (c !== "\r") row[row.length - 1] += c;
+  }
+  const head = rows.shift().map(h => h.replace(/^\uFEFF/, "").trim());
+  return rows.filter(r => r.length === head.length).map(r => Object.fromEntries(head.map((h, i) => [h, r[i]])));
+}
+
+async function importGoodreads(file) {
+  const books = parseCSV(await file.text()).filter(r => r["Book Id"] && r.Title);
+  if (!books.length) return alert("No books found. Choose your Goodreads library export (.csv).");
+  if (!confirm(`Import ${books.length} books? Books imported before will be updated to match this file.`)) return;
+  const shelves = {"to-read": "to-read", "currently-reading": "reading", "read": "read", "did-not-finish": "dnf"};
+  for (let i = 0; i < books.length; i += 400) {
+    const batch = writeBatch(db);
+    books.slice(i, i + 400).forEach(b => batch.set(doc(db, "users", uid, "saved", "gr-" + b["Book Id"]), {
+      type: "read",
+      title: b.Title,
+      author: (b.Author || "").replace(/\s+/g, " "),
+      rating: Number(b["My Rating"]) || 0,
+      dateRead: b["Date Read"] || "",
+      url: "https://www.goodreads.com/book/show/" + encodeURIComponent(b["Book Id"]),
+      tags: "",
+      created: Date.parse((b["Date Added"] || "").replaceAll("/", "-")) || Date.now(),
+      ...statusData(shelves[b["Exclusive Shelf"]] || "to-read")
+    }));
+    await batch.commit();
+  }
+  alert(`Imported ${books.length} books.`);
+}
+
+{
+  const box = document.querySelector('[data-list="read"]');
+  const title = el("input", {placeholder: "Title", required: true});
+  const author = el("input", {placeholder: "Author (optional)"});
+  const url = el("input", {placeholder: "Link (optional)", type: "url"});
+  const choose = value => el("select", {}, ...SECTIONS.map(([v, label]) => el("option", {value: v, textContent: label, selected: v === value})));
+  const status = choose("to-read");
+  const form = el("form", {}, title, author, url, status, el("button", {className: "primary", textContent: "Add"}));
+  const adder = el("details", {}, el("summary", {textContent: "＋ Add a book or article"}), el("div", {className: "card"}, form));
+  const picker = el("input", {type: "file", accept: ".csv,text/csv", hidden: true});
+  const importButton = el("button", {textContent: "Import Goodreads CSV", onclick: () => picker.click()});
+  picker.onchange = () => { if (picker.files[0]) importGoodreads(picker.files[0]).catch(fail); picker.value = ""; };
+  const search = el("input", {type: "search", placeholder: "Search title or author"});
+  const out = el("div");
+  let open = {"to-read": true};
+
+  form.onsubmit = e => {
+    e.preventDefault();
+    addDoc(collection(db, "users", uid, "saved"), {type: "read", title: title.value.trim(), author: author.value.trim(),
+      url: url.value.trim(), tags: "", created: Date.now(), ...statusData(status.value)}).catch(fail);
+    form.reset();
+    adder.open = false;
+  };
+  search.oninput = () => lists.read.render();
+  box.append(search, adder, out, el("p", {}, importButton), picker);
+
+  function bookCard(i) {
+    const ref = doc(db, "users", uid, "saved", i.id);
+    const card = el("div", {className: "card"}, el("div", {className: "title text", textContent: i.title}));
+    const info = [i.author, i.rating ? "★ " + i.rating : "", statusOf(i) === "read" && i.dateRead ? "read " + i.dateRead : ""].filter(Boolean).join(" · ");
+    if (info) card.append(el("div", {className: "muted", textContent: info}));
+    if (safeUrl(i.url)) card.append(el("div", {}, el("a", {href: i.url, target: "_blank", rel: "noopener noreferrer", textContent: "Open link"})));
+    const move = choose(statusOf(i));
+    move.onchange = () => updateDoc(ref, {...statusData(move.value),
+      ...(move.value === "read" ? {dateRead: ymd().replaceAll("-", "/")} : {})}).catch(fail);
+    card.append(el("div", {className: "row"}, move,
+      el("button", {textContent: "Delete", onclick: () => confirm("Delete this item?") && deleteDoc(ref).catch(fail)})));
+    return card;
+  }
+
+  lists.read = {form, title, url,
+    reset() { open = {"to-read": true}; search.value = ""; adder.open = false; this.render(); },
+    render() {
+      const q = search.value.toLowerCase();
+      const books = items.filter(i => i.type === "read" && `${i.title} ${i.author || ""} ${i.tags || ""}`.toLowerCase().includes(q));
+      out.replaceChildren(...SECTIONS.map(([key, label]) => {
+        const mine = books.filter(i => statusOf(i) === key);
+        if (key === "read") mine.sort((a, b) => (b.dateRead || "").localeCompare(a.dateRead || ""));
+        const section = el("details", {className: key === "to-read" ? "highlight" : "", open: q ? mine.length > 0 : !!open[key]},
+          el("summary", {textContent: `${label} (${mine.length})`}), ...mine.map(bookCard));
+        section.querySelector("summary").onclick = () => { if (!search.value) open[key] = !section.open; };
+        return section;
+      }));
+    }};
+}
 
 /* ---------- Journal (one entry per day) ---------- */
 let dirty = false;
@@ -215,7 +326,7 @@ function renderHome() {
   while (days.has(ymd(d))) { streak++; d.setDate(d.getDate() - 1); }
   $("streak").textContent = streak;
 
-  $("readCount").textContent = items.filter(i => i.type === "read" && !i.done).length;
+  $("readCount").textContent = items.filter(i => i.type === "read" && statusOf(i) === "to-read").length;
   $("watchCount").textContent = items.filter(i => i.type === "watch" && !i.done).length;
   $("todayStatus").textContent = days.has(today) ? "Today's entry is written ✓" : "You haven't written today";
 
@@ -239,6 +350,8 @@ function handleShare() {
   lists[type].title.value = p.get("title") || "";
   history.replaceState(null, "", location.pathname);
   show(type);
+  const panel = lists[type].form.closest("details");
+  if (panel) panel.open = true;
   return true;
 }
 
