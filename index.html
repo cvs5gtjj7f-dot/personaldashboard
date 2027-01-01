@@ -362,13 +362,101 @@ function toMatch(raw) {
     result: raw.result_text || ""};
 }
 
-const cache = {}; // one request covers both men's and women's
-async function fetchMatches(sportKey) {
-  const res = await fetch(`https://sportscore.com/api/widget/matches/?sport=${sportKey}&limit=50`);
+
+/* Competitions to show, by SportScore "competition slug". [label, men's slugs, women's slugs]
+   If a competition never appears, its slug is the thing to correct. */
+const COMPS = {
+  football: [
+    ["A-League", ["australia-a-league"], ["australia-a-league-women"]],
+    ["Premier League", ["english-premier-league"], []],
+    ["WSL", [], ["english-womens-super-league"]],
+    ["Champions League", ["uefa-champions-league"], ["uefa-champions-league-women"]],
+    ["FA Cup", ["english-fa-cup"], ["english-womens-fa-cup"]],
+    ["EFL", ["english-football-league-championship", "english-football-league-one", "english-football-league-two", "english-football-league-cup"], []],
+    ["World Cup", ["fifa-world-cup"], ["fifa-womens-world-cup"]],
+    ["Euros", ["uefa-european-championship"], ["uefa-womens-european-championship"]],
+    ["Asian Cup", ["afc-asian-cup"], ["afc-womens-asian-cup"]],
+    ["Australia Cup", ["australia-cup"], []],
+    ["Australian Championship", ["australian-championship"], []],
+    ["International", ["international-friendly", "uefa-nations-league"], []],
+  ],
+  cricket: [
+    ["IPL", ["indian-premier-league"], []],
+    ["Big Bash", ["big-bash-league"], ["big-bash-league-women"]],
+  ],
+  basketball: [
+    ["NBA", ["nba"], ["wnba"]],
+    ["NBL", ["australia-nbl"], ["australia-wnbl"]],
+  ],
+};
+// Football and cricket internationals are also picked up when both sides are national teams
+const NATIONS = new Set(("afghanistan,albania,algeria,andorra,angola,argentina,armenia,australia,austria,azerbaijan,bahrain,bangladesh,belarus,belgium,benin,bermuda,bhutan,bolivia,bosnia and herzegovina,botswana,brazil,bulgaria,burkina faso,burundi,cambodia,cameroon,canada,cape verde,cabo verde,chile,china,colombia,congo,dr congo,costa rica,croatia,cuba,cyprus,czech republic,czechia,denmark,ecuador,egypt,el salvador,england,estonia,ethiopia,fiji,finland,france,gabon,gambia,georgia,germany,ghana,greece,guatemala,guinea,haiti,honduras,hong kong,hungary,iceland,india,indonesia,iran,iraq,ireland,israel,italy,ivory coast,jamaica,japan,jordan,kazakhstan,kenya,korea dpr,south korea,korea republic,kosovo,kuwait,kyrgyzstan,laos,latvia,lebanon,libya,lithuania,luxembourg,malawi,malaysia,maldives,mali,malta,mexico,moldova,mongolia,montenegro,morocco,mozambique,myanmar,namibia,nepal,netherlands,new zealand,nicaragua,niger,nigeria,north macedonia,northern ireland,norway,oman,pakistan,palestine,panama,papua new guinea,paraguay,peru,philippines,poland,portugal,qatar,romania,russia,rwanda,saudi arabia,scotland,senegal,serbia,singapore,slovakia,slovenia,south africa,spain,sri lanka,sudan,sweden,switzerland,syria,tajikistan,tanzania,thailand,timor leste,togo,trinidad and tobago,tunisia,turkey,turkmenistan,uganda,ukraine,united arab emirates,uae,uruguay,usa,united states,uzbekistan,venezuela,vietnam,wales,west indies,yemen,zambia,zimbabwe").split(","));
+const isNation = name => NATIONS.has(name.toLowerCase().replace(/\s*(women|\(w\))$/, "").trim());
+const isTour = name => /^(atp|wta)\b|australian open|french open|roland garros|wimbledon|us open|united cup/i.test(name) && !/challenger|125|itf|utr/i.test(name);
+
+const DAYS = [-1, 0, 1, 2]; // yesterday to two days ahead (UTC, as the API counts days)
+const cache = {}, dayCache = {};
+const utcDay = offset => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
+
+async function fetchDay(sportKey, slug, offset) {
+  const date = utcDay(offset), key = [sportKey, slug, date].join("|"), saved = dayCache[key];
+  // Today (and anything with a live match) is refreshed often, other days every 30 minutes
+  const fresh = offset === 0 || saved?.rows.some(r => r.status === "live") ? 110000 : 30 * 60000;
+  if (saved && Date.now() - saved.at < fresh) return saved.rows;
+  const q = new URLSearchParams({sport: sportKey, date, limit: "200"});
+  if (slug) q.set("competition", slug);
+  const res = await fetch("https://sportscore.com/api/v1/fixtures/?" + q);
   if (!res.ok) throw new Error(String(res.status));
   const data = await res.json();
-  if (!Array.isArray(data.matches)) throw new Error("format");
-  return cache[sportKey] = data.matches.map(toMatch).filter(Boolean);
+  const rows = Array.isArray(data) ? data : data.matches || data.fixtures || data.data || data.results;
+  if (!Array.isArray(rows)) throw new Error("format");
+  dayCache[key] = {at: Date.now(), rows};
+  return rows;
+}
+
+async function fetchMatches(sportKey) {
+  const jobs = [];
+  (COMPS[sportKey] || []).forEach(([label, men, women]) => {
+    men.forEach(slug => DAYS.forEach(day => jobs.push({slug, day, label, women: false})));
+    women.forEach(slug => DAYS.forEach(day => jobs.push({slug, day, label, women: true})));
+  });
+  if (sportKey !== "basketball") DAYS.forEach(day => jobs.push({slug: "", day})); // unfiltered: internationals and tennis
+  let next = 0, failed = 0;
+  const worker = async () => {
+    while (next < jobs.length) {
+      const job = jobs[next++];
+      try { job.rows = await fetchDay(sportKey, job.slug, job.day); }
+      catch (e) { job.rows = []; failed++; }
+      await new Promise(r => setTimeout(r, 300)); // stay under SportScore's per-second limit
+    }
+  };
+  await Promise.all([1, 2, 3, 4].map(worker));
+  if (failed === jobs.length) throw new Error("offline");
+
+  // If two competitions return exactly the same games, the filter isn't working: don't mislabel them
+  const seen = {};
+  jobs.filter(j => j.slug && j.rows.length > 1).forEach(j => {
+    const sig = j.day + JSON.stringify(j.rows.map(r => r.slug || nameOf(r.home) + nameOf(r.away)));
+    if (seen[sig] && seen[sig] !== j.label) throw new Error("filter");
+    seen[sig] = j.label;
+  });
+
+  const found = new Map();
+  jobs.forEach(job => job.rows.forEach(raw => {
+    const m = toMatch(raw);
+    if (!m) return;
+    if (job.slug) { m.league = job.label; m.women = m.women || job.women; }
+    else if (sportKey === "tennis") {
+      const tour = nameOf(raw.competition || raw.tournament || raw.league);
+      if (!isTour(tour)) return;
+      m.league = tour; m.women = /^wta|women/i.test(tour);
+    }
+    else if (isNation(m.home) && isNation(m.away)) m.league ||= "International";
+    else return;
+    const id = [m.home, m.away, m.start].join("|");
+    if (!found.has(id)) found.set(id, m);
+  }));
+  return cache[sportKey] = [...found.values()];
 }
 
 const fmtTime = iso => isNaN(new Date(iso)) ? "Time to be confirmed" : new Date(iso).toLocaleString("en-AU", {weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Australia/Melbourne"});
@@ -378,8 +466,7 @@ function renderSportsButtons() {
     el("button", {type: "button", role: "tab", textContent: label, className: key === current ? "on" : "",
       onclick: () => pick(key)})));
   makeSeg($("sportSeg"), SPORTS, sport, key => { sport = key; renderSportsButtons(); loadSports(); });
-  $("genderSeg").hidden = sport === "tennis"; // player names don't show which draw it is
-  makeSeg($("genderSeg"), GENDERS, gender, key => { gender = key; renderSportsButtons(); loadSports(); });
+  makeSeg($("genderSeg"), sport === "tennis" ? [["men", "ATP"], ["women", "WTA"]] : GENDERS, gender, key => { gender = key; renderSportsButtons(); loadSports(); });
 }
 
 function matchCard(m) {
@@ -396,7 +483,7 @@ function matchCard(m) {
 
 function showMatches(all) {
   const body = $("sportsBody");
-  const matches = sport === "tennis" ? all : all.filter(m => m.women === (gender === "women"));
+  const matches = all.filter(m => m.women === (gender === "women"));
   const byTime = (a, b) => a.start.localeCompare(b.start);
   const live = matches.filter(m => m.status === "live");
   const upcoming = matches.filter(m => m.status === "upcoming").sort(byTime);
@@ -404,7 +491,7 @@ function showMatches(all) {
   const other = matches.filter(m => !["live", "upcoming", "finished"].includes(m.status));
   const section = (title, list) => list.length ? [el("div", {className: "sub", textContent: title}), ...list.map(matchCard)] : [];
   body.replaceChildren(...section("Live now", live), ...section("Upcoming", upcoming), ...section("Results", finished), ...section("Other", other));
-  if (!matches.length) body.replaceChildren(el("p", {className: "muted", textContent: "No matches listed right now."}));
+  if (!matches.length) body.replaceChildren(el("p", {className: "muted", textContent: "No matches from your competitions between yesterday and the next two days."}));
 }
 
 async function loadSports() {
@@ -415,7 +502,9 @@ async function loadSports() {
     const matches = await fetchMatches(key);
     if (token === sportsToken) showMatches(matches);
   } catch (e) {
-    if (token === sportsToken) $("sportsBody").replaceChildren(el("p", {className: "muted", textContent: "Couldn't load scores right now. Tap ↻ to try again."}));
+    if (token === sportsToken) $("sportsBody").replaceChildren(el("p", {className: "muted", textContent: e.message === "filter"
+      ? "SportScore isn't filtering by competition, so matches can't be sorted reliably."
+      : "Couldn't load scores right now. Tap ↻ to try again."}));
   }
 }
 
@@ -423,9 +512,9 @@ function startSports() {
   renderSportsButtons();
   loadSports();
   clearInterval(sportsTimer);
-  sportsTimer = setInterval(() => { if (!$("sports").hidden && !document.hidden) loadSports(); }, 60000); // live scores refresh every minute
+  sportsTimer = setInterval(() => { if (!$("sports").hidden && !document.hidden) loadSports(); }, 120000); // every two minutes, to stay within SportScore's free limit
 }
-$("sportsRefresh").onclick = () => loadSports();
+$("sportsRefresh").onclick = () => { Object.keys(dayCache).forEach(k => delete dayCache[k]); loadSports(); };
 
 /* ---------- Three-dot menu, search button, title links ---------- */
 function openMenu(heading, choices) {
