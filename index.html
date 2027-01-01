@@ -201,6 +201,19 @@
   .live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:middle}
   .sub{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:18px 2px 8px}
   #sports .titlebar button{background:var(--deep)}
+
+  /* parkrun counter */
+  .run{background:var(--ink);color:var(--bg);padding:18px}
+  .run .num{font-size:64px;font-weight:700;letter-spacing:-.04em;line-height:1}
+  .run .of{font-size:26px;font-weight:600;color:rgba(8,18,17,.42)}
+  .run .row{display:flex;gap:8px;align-items:center}
+  .run button{height:48px;border:0;border-radius:24px}
+  .run #runAdd{flex:1;background:var(--bg);color:var(--ink)}
+  .run #runUndo{flex:none;width:48px;padding:0;background:rgba(8,18,17,.12);color:var(--bg);font-size:24px}
+  .run #runUndo:disabled{opacity:.35}
+  /* new note: a wide, short bar */
+  button.note.new{display:flex;flex:none;width:100%;max-width:none;min-height:52px;height:52px;align-items:center;justify-content:center;margin-bottom:10px;padding:0 16px}
+  #noteList:empty{display:none}
 </style>
 </head>
 <body>
@@ -235,11 +248,18 @@
       <button type="button" class="tile" data-go="watch"><span class="label">To watch</span><span class="num" id="watchCount">0</span></button>
     </div>
     <div class="sec"><h2>Goals</h2></div>
+    <div class="card run">
+      <span class="label" id="runLabel">parkruns this year</span>
+      <p><span class="num" id="runCount">0</span> <span class="of">/ 20</span></p>
+      <span class="bar"><i id="runBar"></i></span>
+      <div class="row"><button type="button" id="runAdd">＋ Log a parkrun</button><button type="button" id="runUndo" aria-label="Remove one parkrun">−</button></div>
+    </div>
     <div class="card">
       <div id="goalList"></div>
       <form id="todoForm"><input id="todoText" placeholder="Add a goal" aria-label="New goal" maxlength="200" required><button class="primary">Add</button></form>
     </div>
     <div class="sec" id="notesHead"><h2>Notes</h2></div>
+    <button type="button" class="note new" id="newNote">＋ New note</button>
     <div class="scroller" id="noteList"></div>
     <div class="sec"><h2>Recently saved</h2></div>
     <div class="card" id="recent"></div>
@@ -372,7 +392,6 @@ const COMPS = {
     ["WSL", [], ["english-womens-super-league"]],
     ["Champions League", ["uefa-champions-league"], ["uefa-champions-league-women"]],
     ["FA Cup", ["english-fa-cup"], ["english-womens-fa-cup"]],
-    ["EFL", ["english-football-league-championship", "english-football-league-one", "english-football-league-two", "english-football-league-cup"], []],
     ["World Cup", ["fifa-world-cup"], ["fifa-womens-world-cup"]],
     ["Euros", ["uefa-european-championship"], ["uefa-womens-european-championship"]],
     ["Asian Cup", ["afc-asian-cup"], ["afc-womens-asian-cup"]],
@@ -459,7 +478,18 @@ async function fetchMatches(sportKey) {
   return cache[sportKey] = [...found.values()];
 }
 
-const fmtTime = iso => isNaN(new Date(iso)) ? "Time to be confirmed" : new Date(iso).toLocaleString("en-AU", {weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Australia/Melbourne"});
+function fmtTime(iso) {
+  const when = new Date(iso);
+  if (isNaN(when)) return "Time to be confirmed";
+  const zone = "Australia/Melbourne";
+  const day = d => d.toLocaleDateString("en-CA", {timeZone: zone}); // YYYY-MM-DD in Melbourne
+  const tomorrow = new Date(day(new Date()) + "T00:00Z");
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  const label = day(when) === day(new Date()) ? "Today"
+    : day(when) === tomorrow.toISOString().slice(0, 10) ? "Tomorrow"
+    : when.toLocaleDateString("en-AU", {weekday: "short", day: "numeric", month: "short", timeZone: zone});
+  return label + ", " + when.toLocaleTimeString("en-AU", {hour: "numeric", minute: "2-digit", hour12: true, timeZone: zone});
+}
 
 function renderSportsButtons() {
   const makeSeg = (box, list, current, pick) => box.replaceChildren(...list.map(([key, label]) =>
@@ -911,7 +941,6 @@ function openNote(id, text = "") {
 }
 function renderNotes() {
   $("noteList").replaceChildren(
-    el("button", {type: "button", className: "note", textContent: "＋ New note", onclick: () => openNote(null)}),
     ...notes.map(n => {
       const ref = doc(db, "users", uid, "notes", n.id);
       return el("div", {className: "note", style: "display:flex"},
@@ -997,6 +1026,25 @@ $("goalForm").onsubmit = e => {
   $("goalDialog").close();
 };
 
+/* ---------- parkrun counter (a count for each year) ---------- */
+let runs = {};
+const runsThisYear = () => runs[new Date().getFullYear()] || 0;
+function renderRuns() {
+  const done = runsThisYear();
+  $("runLabel").textContent = "parkruns in " + new Date().getFullYear();
+  $("runCount").textContent = done;
+  $("runBar").style.width = Math.min(100, done / 20 * 100) + "%";
+  $("runUndo").disabled = !done;
+}
+function changeRuns(step) {
+  runs = {...runs, [new Date().getFullYear()]: Math.max(0, runsThisYear() + step)};
+  renderRuns();
+  setDoc(doc(db, "users", uid, "settings", "parkrun"), runs).catch(fail);
+}
+$("runAdd").onclick = () => changeRuns(1);
+$("runUndo").onclick = () => changeRuns(-1);
+$("newNote").onclick = () => openNote(null);
+
 /* ---------- Daily quote ---------- */
 const QUOTES = [
   ["The journey of a thousand miles begins with a single step.", "Lao Tzu"],
@@ -1063,7 +1111,7 @@ async function loadWeather() {
 let clockDay = ymd();
 function tick() {
   const now = new Date();
-  $("clock").textContent = now.toLocaleTimeString("en-AU", {hour: "2-digit", minute: "2-digit", hour12: false});
+  $("clock").textContent = now.toLocaleTimeString("en-AU", {hour: "numeric", minute: "2-digit", hour12: true});
   $("today").textContent = now.toLocaleDateString("en-AU", {weekday: "short", day: "numeric", month: "short"});
   if (ymd(now) !== clockDay) { // past midnight
     clockDay = selected = ymd(now);
@@ -1086,7 +1134,7 @@ function renderHome() {
     ? latest.map(i => el("p", {}, `${i.type === "read" ? "Read" : "Watch"} · ${i.title}`))
     : [el("p", {className: "muted", textContent: "Nothing saved yet."})]));
 }
-const renderAll = () => { renderHome(); renderGoal(); renderWeek(); renderCalendar(); renderNotes(); renderTodos(); Object.values(lists).forEach(l => l.render()); };
+const renderAll = () => { renderHome(); renderGoal(); renderRuns(); renderWeek(); renderCalendar(); renderNotes(); renderTodos(); Object.values(lists).forEach(l => l.render()); };
 
 /* ---------- Sharing from iPhone: ?add=read&url=...&title=... ---------- */
 function handleShare() {
@@ -1114,7 +1162,7 @@ onAuthStateChanged(auth, user => {
   $("nav").hidden = !user;
   if (!user) {
     // Clear everything from the screen on sign-out
-    items = []; notes = []; todos = []; renderAll();
+    items = []; notes = []; todos = []; runs = {}; renderAll();
     $("password").value = ""; $("noteEdit").value = ""; $("noteDialog").close(); document.querySelectorAll("dialog").forEach(d => d.close()); goal = 12; $("todoText").value = "";
     Object.values(lists).forEach(l => l.form.reset());
     document.querySelectorAll(".tab").forEach(s => s.hidden = true);
@@ -1132,6 +1180,8 @@ onAuthStateChanged(auth, user => {
     const saved = snap.docs.find(d => d.id === "reading");
     goal = saved?.data().goal || 12;
     renderGoal();
+    runs = snap.docs.find(d => d.id === "parkrun")?.data() || {};
+    renderRuns();
   }, fail));
   unsubs.push(onSnapshot(collection(db, "users", uid, "goals"), snap => {
     todos = snap.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => a.created - b.created);
