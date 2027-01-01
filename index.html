@@ -187,6 +187,20 @@
   #menuDialog button{display:block;width:100%;margin-bottom:8px}
   dialog label{display:block;font-size:13px;color:var(--mute)}
   dialog input[type=date]{margin-top:4px;min-width:0;-webkit-appearance:none;appearance:none}
+
+  .sport-seg{margin-bottom:8px}
+  .sport-seg button{min-height:44px;font-size:14px}
+  .gender-seg{margin-bottom:14px}
+  .gender-seg button{min-height:40px;font-size:14px}
+  .match{padding:16px;margin-bottom:10px}
+  .match .league{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin-bottom:10px;display:flex;justify-content:space-between;gap:8px}
+  .team{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:17px;font-weight:600;padding:4px 0}
+  .team b{font-size:22px;font-variant-numeric:tabular-nums}
+  .match.live{background:var(--accent);color:var(--bg)}
+  .match.live .league,.match.live .muted{color:rgba(8,18,17,.62)}
+  .live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:middle}
+  .sub{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:18px 2px 8px}
+  #sports .titlebar button{background:var(--deep)}
 </style>
 </head>
 <body>
@@ -233,6 +247,13 @@
   </section>
 
   <section id="read" class="tab" hidden><div class="titlebar"><h1>Books</h1><button type="button" id="findBook" aria-label="Search books" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button type="button" class="plus" id="addBook" aria-label="Add a book">＋</button></div><div data-list="read"></div></section>
+  <section id="sports" class="tab" hidden>
+    <div class="titlebar"><h1>Sports</h1><button type="button" id="sportsRefresh" aria-label="Refresh scores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3v5h-5"/></svg></button></div>
+    <div class="seg sport-seg" id="sportSeg" role="tablist"></div>
+    <div class="seg gender-seg" id="genderSeg" role="tablist"></div>
+    <div id="sportsBody"><p class="muted">Loading scores…</p></div>
+    <p class="muted"><a href="https://sportscore.com/" target="_blank" rel="noopener noreferrer">Powered by SportScore</a></p>
+  </section>
   <section id="watch" class="tab" hidden><div class="titlebar"><h1>Watch later</h1><button type="button" id="findWatch" aria-label="Search watch list" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button type="button" class="plus" id="addWatch" aria-label="Add to watch later">＋</button></div><div data-list="watch"></div></section>
   <dialog id="menuDialog"><h2 id="menuTitle"></h2><div id="menuItems"></div></dialog>
   <dialog id="readDialog">
@@ -271,7 +292,7 @@
   <button data-go="read"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-9-1.5V19c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V4.5C17 4 14 4.5 12 6z"/><path d="M12 6v14.5"/></svg>Read</button>
   <button type="button" id="quickAdd" aria-label="Add">＋</button>
   <button data-go="watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/></svg>Watch</button>
-  <button type="button" id="navNotes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M9 9h6M9 13h3"/></svg>Notes</button>
+  <button data-go="sports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>Sports</button>
 </nav>
 
 <script type="module">
@@ -317,8 +338,94 @@ function show(tab) {
   window.scrollTo(0, 0);
   // Every visit to Read starts with Want to read open and the rest closed
   if (tab === "read" && lists.read) { lists.read.reset(); findCovers(); }
+  if (tab === "sports") startSports(); else clearInterval(sportsTimer);
 }
 document.querySelectorAll("[data-go]").forEach(n => n.onclick = () => show(n.dataset.go));
+
+/* ---------- Sports scores (SportScore) ---------- */
+const SPORTS = [["football", "Football"], ["basketball", "Basketball"], ["cricket", "Cricket"], ["tennis", "Tennis"]];
+const GENDERS = [["men", "Men's"], ["women", "Women's"]];
+let sport = "football", gender = "men", sportsTimer = null, sportsToken = 0;
+
+// Format documented at https://sportscore.com/developers/openapi.yaml
+// SportScore has no gender field, so women's matches are recognised from their names.
+const WOMEN = /\b(women|women's|womens|woman|ladies|femenino|femenina|feminino|feminine|femminile|frauen|damen)\b|\(w\)|\sw$|-w(-vs-|$)/i;
+const nameOf = v => typeof v === "string" ? v : v?.name || "";
+
+function toMatch(raw) {
+  const home = nameOf(raw.home), away = nameOf(raw.away);
+  if (!home || !away) return null;
+  const league = nameOf(raw.competition || raw.league);
+  return {home, away, league, status: raw.status, statusText: raw.status_text || "", start: raw.time || "",
+    women: [home, away, league, raw.slug || ""].some(t => WOMEN.test(t)),
+    homeScore: raw.home_score_text || raw.home_score, awayScore: raw.away_score_text || raw.away_score,
+    result: raw.result_text || ""};
+}
+
+const cache = {}; // one request covers both men's and women's
+async function fetchMatches(sportKey) {
+  const res = await fetch(`https://sportscore.com/api/widget/matches/?sport=${sportKey}&limit=50`);
+  if (!res.ok) throw new Error(String(res.status));
+  const data = await res.json();
+  if (!Array.isArray(data.matches)) throw new Error("format");
+  return cache[sportKey] = data.matches.map(toMatch).filter(Boolean);
+}
+
+const fmtTime = iso => isNaN(new Date(iso)) ? "Time to be confirmed" : new Date(iso).toLocaleString("en-AU", {weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Australia/Melbourne"});
+
+function renderSportsButtons() {
+  const makeSeg = (box, list, current, pick) => box.replaceChildren(...list.map(([key, label]) =>
+    el("button", {type: "button", role: "tab", textContent: label, className: key === current ? "on" : "",
+      onclick: () => pick(key)})));
+  makeSeg($("sportSeg"), SPORTS, sport, key => { sport = key; renderSportsButtons(); loadSports(); });
+  $("genderSeg").hidden = sport === "tennis"; // player names don't show which draw it is
+  makeSeg($("genderSeg"), GENDERS, gender, key => { gender = key; renderSportsButtons(); loadSports(); });
+}
+
+function matchCard(m) {
+  const live = m.status === "live";
+  const status = live ? el("span", {}, el("span", {className: "live-dot"}), "Live")
+    : m.status === "upcoming" ? fmtTime(m.start)
+    : m.status === "finished" ? "Finished" : m.statusText || m.status;
+  return el("div", {className: "card match" + (live ? " live" : "")},
+    el("div", {className: "league"}, el("span", {textContent: m.league || ""}), el("span", {}, status)),
+    el("div", {className: "team"}, el("span", {textContent: m.home}), el("b", {textContent: ["live", "finished"].includes(m.status) ? m.homeScore ?? 0 : ""})),
+    el("div", {className: "team"}, el("span", {textContent: m.away}), el("b", {textContent: ["live", "finished"].includes(m.status) ? m.awayScore ?? 0 : ""})),
+    el("div", {className: "muted", textContent: m.result}));
+}
+
+function showMatches(all) {
+  const body = $("sportsBody");
+  const matches = sport === "tennis" ? all : all.filter(m => m.women === (gender === "women"));
+  const byTime = (a, b) => a.start.localeCompare(b.start);
+  const live = matches.filter(m => m.status === "live");
+  const upcoming = matches.filter(m => m.status === "upcoming").sort(byTime);
+  const finished = matches.filter(m => m.status === "finished").sort(byTime).reverse();
+  const other = matches.filter(m => !["live", "upcoming", "finished"].includes(m.status));
+  const section = (title, list) => list.length ? [el("div", {className: "sub", textContent: title}), ...list.map(matchCard)] : [];
+  body.replaceChildren(...section("Live now", live), ...section("Upcoming", upcoming), ...section("Results", finished), ...section("Other", other));
+  if (!matches.length) body.replaceChildren(el("p", {className: "muted", textContent: "No matches listed right now."}));
+}
+
+async function loadSports() {
+  const token = ++sportsToken, key = sport;
+  if (cache[key]) showMatches(cache[key]);
+  else $("sportsBody").replaceChildren(el("p", {className: "muted", textContent: "Loading scores…"}));
+  try {
+    const matches = await fetchMatches(key);
+    if (token === sportsToken) showMatches(matches);
+  } catch (e) {
+    if (token === sportsToken) $("sportsBody").replaceChildren(el("p", {className: "muted", textContent: "Couldn't load scores right now. Tap ↻ to try again."}));
+  }
+}
+
+function startSports() {
+  renderSportsButtons();
+  loadSports();
+  clearInterval(sportsTimer);
+  sportsTimer = setInterval(() => { if (!$("sports").hidden && !document.hidden) loadSports(); }, 60000); // live scores refresh every minute
+}
+$("sportsRefresh").onclick = () => loadSports();
 
 /* ---------- Three-dot menu, search button, title links ---------- */
 function openMenu(heading, choices) {
@@ -777,7 +884,6 @@ const quick = fn => () => { $("quickDialog").close(); fn(); };
 $("quickBook").onclick = quick(() => { show("read"); lists.read.dialog.showModal(); });
 $("quickWatch").onclick = quick(() => { show("watch"); lists.watch.dialog.showModal(); });
 $("quickNote").onclick = quick(() => openNote(null));
-$("navNotes").onclick = () => { show("home"); $("notesHead").scrollIntoView({behavior: "smooth"}); };
 // Fetch the newest version of the app from GitHub (skipping the saved copy), then reload
 $("refresh").onclick = () => {
   $("refresh").classList.add("spin");
