@@ -99,6 +99,52 @@
   .book .row select{flex:1;min-width:0}
   #read{min-height:75vh}
   [hidden]{display:none!important}
+
+  /* tiles */
+  .card{background:var(--deep);border:0;border-radius:26px;padding:18px;margin-bottom:10px}
+  #loginForm{padding:18px}
+  .head h2,.sec h2{font-size:21px;font-weight:600;margin:0}
+  .sec{display:flex;justify-content:space-between;align-items:center;margin:20px 2px 10px}
+  .link{background:none;border:0;padding:0 4px;color:var(--mute);font-weight:500;font-size:14px}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 2px 14px}
+  .top h1{display:block;text-align:left;margin:0;min-height:0;font-size:30px;line-height:1.15}
+  #refresh{flex:none;width:48px;height:48px;padding:0;display:flex;align-items:center;justify-content:center;background:var(--deep);border:0}
+  #refresh svg{width:22px;height:22px}
+  #refresh.spin svg{animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .quote{background:var(--ink);color:var(--bg);text-align:left;padding:18px}
+  .quote q{font-size:19px;font-weight:600;line-height:1.3;margin-bottom:8px}
+  .quote .muted{color:var(--teal)}
+  .week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;margin:14px 0}
+  .week span{display:block;font-size:12px;color:var(--mute);margin-bottom:6px}
+  .week b{display:flex;align-items:center;justify-content:center;aspect-ratio:1;border-radius:50%;background:var(--deep);font-weight:600}
+  .week .today span{color:var(--ink);font-weight:700}
+  .week .today b{background:var(--accent);color:var(--bg)}
+  .label{display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+  button.tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;width:100%;height:auto;border:0;border-radius:26px;padding:18px;text-align:left}
+  .goal{background:var(--accent);color:var(--bg);min-height:170px;margin-bottom:10px}
+  .goal .num{font-size:84px;font-weight:700;letter-spacing:-.04em;line-height:1}
+  .goal .of{font-size:32px;font-weight:600;color:rgba(8,18,17,.42);letter-spacing:0}
+  .goal small{font-size:14px;font-weight:500}
+  .bar{display:block;width:100%;height:8px;border-radius:9px;background:rgba(8,18,17,.18);overflow:hidden;margin:10px 0}
+  .bar i{display:block;height:100%;background:var(--bg);border-radius:9px}
+  .grid{gap:10px;margin-bottom:10px}
+  .grid button.tile{min-height:130px;background:var(--teal)}
+  .grid button.tile + button.tile{background:var(--sage);color:var(--bg)}
+  .grid .num{font-size:52px;font-weight:700;line-height:1}
+  .scroller{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px;scrollbar-width:none}
+  .scroller::-webkit-scrollbar{display:none}
+  .note{flex:0 0 62%;max-width:260px;min-height:140px;scroll-snap-align:start;flex-direction:column;justify-content:space-between;gap:10px;border:0;border-radius:22px;padding:16px;background:var(--teal)}
+  .note:nth-child(3n+2){background:var(--ink);color:var(--bg)}
+  .note:nth-child(3n+3){background:var(--sage);color:var(--bg)}
+  .note .text{flex:1;width:100%;font-weight:600;max-height:120px;overflow:hidden}
+  .note button.minus{align-self:flex-end;color:inherit;border-color:currentColor}
+  button.note{height:auto;align-items:flex-start;text-align:left;background:var(--deep)!important;color:var(--ink)!important}
+  #month{margin-bottom:10px}
+  #recent p:first-child{margin-top:0}
+  nav{align-items:center}
+  nav button#quickAdd{flex:none;width:56px;height:56px;min-height:56px;margin:0 6px;border-radius:50%;background:var(--accent);color:var(--bg);font-size:30px;font-weight:400;justify-content:center;line-height:1}
+  #quickDialog button{display:block;width:100%;margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -113,35 +159,49 @@
   </section>
 
   <section id="home" class="tab" hidden>
-    <div class="hello">
-      <div><h1><span id="greeting" style="color:var(--ink)"></span><span>Sar</span></h1><div class="muted">Plan · Read · Watch</div></div>
-      <div class="clock"><div class="big" id="clock"></div><div class="muted" id="today"></div></div>
+    <div class="top">
+      <div><h1><span id="greeting"></span> Sar</h1><div class="muted"><span id="today"></span> · <span id="clock"></span></div></div>
+      <button type="button" id="refresh" aria-label="Refresh app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3v5h-5"/></svg></button>
     </div>
     <div class="card quote"><q id="quote"></q><div class="muted" id="quoteBy"></div></div>
+    <div class="week" id="week"></div>
+    <div style="text-align:right;margin-top:-10px"><button type="button" class="link" id="monthToggle">Show month</button></div>
+    <div class="card" id="month" hidden><div id="calendar"></div></div>
+    <div class="sec"><h2>Reading</h2></div>
+    <button type="button" class="tile goal" id="goal">
+      <span class="label" id="goalLabel">Books read this year</span>
+      <span><span class="num" id="goalRead">0</span> <span class="of" id="goalTotal">/ 12</span></span>
+      <span class="bar"><i id="goalBar"></i></span>
+      <small>Tap to change your goal</small>
+    </button>
     <div class="grid">
-      <div class="card" data-go="read"><div class="big" id="readCount">0</div><div class="muted">to read</div></div>
-      <div class="card" data-go="watch"><div class="big" id="watchCount">0</div><div class="muted">to watch</div></div>
+      <button type="button" class="tile" data-go="read"><span class="label">To read</span><span class="num" id="readCount">0</span></button>
+      <button type="button" class="tile" data-go="watch"><span class="label">To watch</span><span class="num" id="watchCount">0</span></button>
     </div>
     <div class="card" id="weather"><strong>Melbourne weather</strong><p class="muted">Loading…</p></div>
-    <div class="duo">
-      <div class="card" id="calendar"></div>
-      <div class="card">
-        <div class="head"><strong>Notes</strong></div>
-        <form id="noteForm">
-          <textarea id="noteText" placeholder="Write a note" required></textarea>
-          <button class="primary">Add note</button>
-        </form>
-        <div id="noteList"></div>
-      </div>
-    </div>
-    <div class="card"><strong>Recently saved</strong><div id="recent"></div></div>
-    <button id="signOut" style="margin-top:16px">Sign out</button>
+    <div class="sec" id="notesHead"><h2>Notes</h2></div>
+    <div class="scroller" id="noteList"></div>
+    <div class="sec"><h2>Recently saved</h2></div>
+    <div class="card" id="recent"></div>
+    <button id="signOut">Sign out</button>
   </section>
 
   <section id="read" class="tab" hidden><div class="titlebar"><h1>Books</h1><button type="button" class="plus" id="addBook" aria-label="Add a book">＋</button></div><div data-list="read"></div></section>
   <section id="watch" class="tab" hidden><h1>Watch later</h1><div data-list="watch"></div></section>
+  <dialog id="quickDialog">
+    <h2>Add</h2>
+    <button type="button" id="quickBook">Book</button>
+    <button type="button" id="quickWatch">Watch later</button>
+    <button type="button" id="quickNote">Note</button>
+    <button type="button" class="link" id="quickCancel">Cancel</button>
+  </dialog>
+  <dialog id="goalDialog">
+    <h2>Books to read this year</h2>
+    <form id="goalForm"><input id="goalInput" type="number" min="1" max="999" inputmode="numeric" required>
+      <div class="row"><button class="primary">Save</button><button type="button" id="goalCancel">Cancel</button></div></form>
+  </dialog>
   <dialog id="noteDialog">
-    <h2>Edit note</h2>
+    <h2 id="noteTitle">Edit note</h2>
     <textarea id="noteEdit"></textarea>
     <div class="row"><button type="button" class="primary" id="noteSave">Save</button><button type="button" id="noteCancel">Cancel</button></div>
   </dialog>
@@ -150,13 +210,15 @@
 <nav id="nav" hidden>
   <button data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg>Home</button>
   <button data-go="read"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-9-1.5V19c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V4.5C17 4 14 4.5 12 6z"/><path d="M12 6v14.5"/></svg>Read</button>
+  <button type="button" id="quickAdd" aria-label="Add">＋</button>
   <button data-go="watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/></svg>Watch</button>
+  <button type="button" id="navNotes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M9 9h6M9 13h3"/></svg>Notes</button>
 </nav>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
-import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
+import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 // ▼▼▼ PASTE YOUR FIREBASE CONFIG HERE ▼▼▼
 const firebaseConfig = {
@@ -192,7 +254,7 @@ const fail = e => alert("Something went wrong: " + e.message);
 
 function show(tab) {
   document.querySelectorAll(".tab").forEach(s => s.hidden = s.id !== tab);
-  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.go === tab));
+  document.querySelectorAll("nav button[data-go]").forEach(b => b.classList.toggle("active", b.dataset.go === tab));
   window.scrollTo(0, 0);
   // Every visit to Read starts with Want to read open and the rest closed
   if (tab === "read" && lists.read) { lists.read.reset(); findCovers(); }
@@ -206,7 +268,9 @@ document.querySelectorAll('[data-list="watch"]').forEach(box => {
   const title = el("input", {placeholder: "Title", required: true});
   const url = el("input", {placeholder: "Link (optional)", type: "url"});
   const tags = el("input", {placeholder: "Tags (optional)"});
-  const form = el("form", {className: "card"}, title, url, tags, el("button", {className: "primary", textContent: "Add"}));
+  const form = el("form", {}, title, url, tags, el("button", {className: "primary", textContent: "Add"}),
+    el("button", {type: "button", textContent: "Cancel", onclick: () => dialog.close()}));
+  const dialog = el("dialog", {}, el("h2", {textContent: "Add to watch later"}), form);
   const filter = el("input", {type: "search", placeholder: "Search title or tags"});
   const toggle = el("button", {textContent: "Show finished"});
   const out = el("div");
@@ -216,12 +280,13 @@ document.querySelectorAll('[data-list="watch"]').forEach(box => {
     addDoc(collection(db, "users", uid, "saved"),
       {type, title: title.value.trim(), url: url.value.trim(), tags: tags.value.trim(), done: false, created: Date.now()}).catch(fail);
     form.reset();
+    dialog.close();
   };
   filter.oninput = () => lists[type].render();
   toggle.onclick = () => { showDone = !showDone; toggle.textContent = showDone ? "Hide finished" : "Show finished"; lists[type].render(); };
-  box.append(form, filter, el("p", {}, toggle), out);
+  box.append(dialog, filter, el("p", {}, toggle), out);
 
-  lists[type] = {form, title, url, render() {
+  lists[type] = {form, title, url, dialog, render() {
     const q = filter.value.toLowerCase();
     const rows = items.filter(i => i.type === type && (showDone || !i.done) && `${i.title} ${i.tags}`.toLowerCase().includes(q));
     out.replaceChildren(...rows.map(i => {
@@ -275,7 +340,7 @@ async function importGoodreads(file) {
       title: b.Title,
       author: (b.Author || "").replace(/\s+/g, " "),
       rating: Number(b["My Rating"]) || 0,
-      dateRead: b["Date Read"] || "",
+      ...(b["Date Read"] ? {dateRead: b["Date Read"]} : {}), // keep a date set in the app
       url: "https://www.goodreads.com/book/show/" + encodeURIComponent(b["Book Id"]),
       tags: "",
       created: Date.parse((b["Date Added"] || "").replaceAll("/", "-")) || Date.now(),
@@ -438,6 +503,7 @@ async function findCovers() {
     e.preventDefault();
     addDoc(collection(db, "users", uid, "saved"), {type: "read", title: title.value.trim(), author: author.value.trim(),
       url: url.value.trim(), tags: "", created: Date.now(), ...statusData(status.value),
+      ...(status.value === "read" ? {dateRead: ymd().replaceAll("-", "/")} : {}),
       ...(scanned?.coverId && scanned.title === title.value.trim() ? {coverId: scanned.coverId} : {})}).then(findCovers).catch(fail);
     form.reset();
     adder.close();
@@ -517,29 +583,75 @@ function renderCalendar() {
 
 /* ---------- Notes ---------- */
 let editing = null;
-function renderNotes() {
-  $("noteList").replaceChildren(...notes.map(n => {
-    const ref = doc(db, "users", uid, "notes", n.id);
-    return el("div", {className: "note"},
-      el("div", {className: "text", textContent: n.text, onclick: () => { editing = n.id; $("noteEdit").value = n.text; $("noteDialog").showModal(); }}),
-      el("button", {type: "button", className: "minus", textContent: "−", ariaLabel: "Delete note",
-        onclick: () => confirm("Delete this note?") && deleteDoc(ref).catch(fail)}));
-  }));
+function openNote(id, text = "") {
+  editing = id;
+  $("noteTitle").textContent = id ? "Edit note" : "New note";
+  $("noteEdit").value = text;
+  $("noteDialog").showModal();
 }
-$("noteForm").onsubmit = e => {
-  e.preventDefault();
-  const text = $("noteText").value.trim();
-  if (!text) return;
-  addDoc(collection(db, "users", uid, "notes"), {text, created: Date.now()}).catch(fail);
-  $("noteText").value = "";
-};
+function renderNotes() {
+  $("noteList").replaceChildren(
+    el("button", {type: "button", className: "note", textContent: "＋ New note", onclick: () => openNote(null)}),
+    ...notes.map(n => {
+      const ref = doc(db, "users", uid, "notes", n.id);
+      return el("div", {className: "note", style: "display:flex"},
+        el("div", {className: "text", textContent: n.text, onclick: () => openNote(n.id, n.text)}),
+        el("button", {type: "button", className: "minus", textContent: "−", ariaLabel: "Delete note",
+          onclick: () => confirm("Delete this note?") && deleteDoc(ref).catch(fail)}));
+    }));
+}
 $("noteSave").onclick = () => {
   const text = $("noteEdit").value.trim();
   if (!text) return alert("A note can't be empty. Use − to delete it.");
-  updateDoc(doc(db, "users", uid, "notes", editing), {text}).catch(fail);
+  (editing ? updateDoc(doc(db, "users", uid, "notes", editing), {text})
+    : addDoc(collection(db, "users", uid, "notes"), {text, created: Date.now()})).catch(fail);
   $("noteDialog").close();
 };
 $("noteCancel").onclick = () => $("noteDialog").close();
+
+/* ---------- Week strip, quick add, refresh ---------- */
+function renderWeek() {
+  const now = new Date(), monday = now.getDate() - (now.getDay() + 6) % 7;
+  $("week").replaceChildren(...[0, 1, 2, 3, 4, 5, 6].map(n => {
+    const d = new Date(now.getFullYear(), now.getMonth(), monday + n);
+    return el("div", {className: ymd(d) === ymd(now) ? "today" : ""},
+      el("span", {textContent: d.toLocaleDateString("en-AU", {weekday: "short"})}), el("b", {textContent: d.getDate()}));
+  }));
+}
+$("monthToggle").onclick = () => {
+  $("month").hidden = !$("month").hidden;
+  $("monthToggle").textContent = $("month").hidden ? "Show month" : "Hide month";
+};
+$("quickAdd").onclick = () => $("quickDialog").showModal();
+$("quickCancel").onclick = () => $("quickDialog").close();
+const quick = fn => () => { $("quickDialog").close(); fn(); };
+$("quickBook").onclick = quick(() => { show("read"); lists.read.dialog.showModal(); });
+$("quickWatch").onclick = quick(() => { show("watch"); lists.watch.dialog.showModal(); });
+$("quickNote").onclick = quick(() => openNote(null));
+$("navNotes").onclick = () => { show("home"); $("notesHead").scrollIntoView({behavior: "smooth"}); };
+// Fetch the newest version of the app from GitHub (skipping the saved copy), then reload
+$("refresh").onclick = () => {
+  $("refresh").classList.add("spin");
+  fetch(location.pathname, {cache: "reload"}).catch(() => {}).finally(() => location.reload());
+};
+
+/* ---------- Yearly reading goal ---------- */
+let goal = 12;
+function renderGoal() {
+  const year = String(new Date().getFullYear());
+  const done = items.filter(i => i.type === "read" && statusOf(i) === "read" && (i.dateRead || "").startsWith(year)).length;
+  $("goalLabel").textContent = "Books read in " + year;
+  $("goalRead").textContent = done;
+  $("goalTotal").textContent = "/ " + goal;
+  $("goalBar").style.width = Math.min(100, done / goal * 100) + "%";
+}
+$("goal").onclick = () => { $("goalInput").value = goal; $("goalDialog").showModal(); };
+$("goalCancel").onclick = () => $("goalDialog").close();
+$("goalForm").onsubmit = e => {
+  e.preventDefault();
+  setDoc(doc(db, "users", uid, "settings", "reading"), {goal: Number($("goalInput").value)}).catch(fail);
+  $("goalDialog").close();
+};
 
 /* ---------- Daily quote ---------- */
 const QUOTES = [
@@ -635,7 +747,7 @@ function renderHome() {
     ? latest.map(i => el("p", {}, `${i.type === "read" ? "Read" : "Watch"} · ${i.title}`))
     : [el("p", {className: "muted", textContent: "Nothing saved yet."})]));
 }
-const renderAll = () => { renderHome(); renderCalendar(); renderNotes(); Object.values(lists).forEach(l => l.render()); };
+const renderAll = () => { renderHome(); renderGoal(); renderWeek(); renderCalendar(); renderNotes(); Object.values(lists).forEach(l => l.render()); };
 
 /* ---------- Sharing from iPhone: ?add=read&url=...&title=... ---------- */
 function handleShare() {
@@ -664,7 +776,7 @@ onAuthStateChanged(auth, user => {
   if (!user) {
     // Clear everything from the screen on sign-out
     items = []; notes = []; renderAll();
-    $("password").value = ""; $("noteForm").reset(); $("noteEdit").value = ""; $("noteDialog").close(); lists.read.dialog.close();
+    $("password").value = ""; $("noteEdit").value = ""; $("noteDialog").close(); document.querySelectorAll("dialog").forEach(d => d.close()); goal = 12; $("month").hidden = true;
     Object.values(lists).forEach(l => l.form.reset());
     document.querySelectorAll(".tab").forEach(s => s.hidden = true);
     return;
@@ -676,6 +788,11 @@ onAuthStateChanged(auth, user => {
     items = snap.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => b.created - a.created);
     renderAll();
     if (!$("read").hidden) findCovers();
+  }, fail));
+  unsubs.push(onSnapshot(collection(db, "users", uid, "settings"), snap => {
+    const saved = snap.docs.find(d => d.id === "reading");
+    goal = saved?.data().goal || 12;
+    renderGoal();
   }, fail));
   unsubs.push(onSnapshot(collection(db, "users", uid, "notes"), snap => {
     notes = snap.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => b.created - a.created);
