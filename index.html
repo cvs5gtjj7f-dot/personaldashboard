@@ -145,6 +145,48 @@
   nav{align-items:center}
   nav button#quickAdd{flex:none;width:56px;height:56px;min-height:56px;margin:0 6px;border-radius:50%;background:var(--accent);color:var(--bg);font-size:30px;font-weight:400;justify-content:center;line-height:1}
   #quickDialog button{display:block;width:100%;margin-bottom:8px}
+
+  .quote{text-align:center}
+  .top{margin-bottom:8px}
+  #weather{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:12px 16px;border-radius:18px}
+  #weather .icon{font-size:26px}
+  #weather .temp{font-size:24px;font-weight:600}
+  #weather .muted{flex:1;min-width:150px}
+  #weather a{font-size:11px;margin-left:auto}
+  button.week{width:100%;height:auto;background:none;border:0;border-radius:0;padding:0;font-weight:400}
+  .week > div{min-width:0}
+  #monthDialog button.link{display:block;width:100%;margin-top:8px}
+  .addbook{width:100%;margin-bottom:10px}
+  #goalList:empty{display:none}
+  .check{display:flex;align-items:center;gap:12px;min-height:44px}
+  .check input{flex:none;width:24px;height:24px;min-height:0;margin:0;accent-color:var(--accent)}
+  .check label{flex:1;min-width:0;display:flex;align-items:center;gap:12px;overflow-wrap:anywhere}
+  .check.done span{text-decoration:line-through;color:var(--mute)}
+  #todoForm{display:flex;gap:8px;margin-top:8px}
+  #todoForm input{flex:1;min-width:0;margin:0;background:var(--bg)}
+
+  /* Read and Watch match the summary page */
+  .titlebar{display:flex;align-items:center;gap:10px;margin:8px 2px 14px}
+  .titlebar h1{flex:1;justify-content:flex-start;margin:0;min-height:48px;font-size:30px}
+  .titlebar button{position:static;flex:none;width:48px;height:48px;padding:0;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--deep)}
+  .titlebar button.plus{background:var(--accent);color:var(--bg)}
+  .titlebar button.on{background:var(--ink);color:var(--bg)}
+  .titlebar svg{width:22px;height:22px}
+  input[type=search]{background:var(--deep);border:0;min-height:48px;margin-bottom:10px}
+  .seg{border:0;border-radius:26px;padding:5px}
+  .seg button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;border-radius:21px;font-size:15px;line-height:1.2}
+  .seg small{font-size:12px;font-weight:500;color:var(--mute)}
+  .seg button.on small{color:rgba(8,18,17,.55)}
+  .card.book{padding:16px}
+  .cardhead{display:flex;align-items:flex-start;gap:6px}
+  .cardhead .title{flex:1;min-width:0;font-size:17px;overflow-wrap:anywhere}
+  a.title{color:var(--ink);text-decoration:none}
+  button.dots{flex:none;width:40px;height:32px;min-height:32px;margin:-6px -8px 0 0;padding:0;border:0;background:none;color:var(--mute);font-size:22px;line-height:1}
+  .cardfoot{display:flex;justify-content:flex-end;margin-top:8px}
+  .card.done .title{text-decoration:line-through;color:var(--mute)}
+  #menuDialog button{display:block;width:100%;margin-bottom:8px}
+  dialog label{display:block;font-size:13px;color:var(--mute)}
+  dialog input[type=date]{margin-top:4px;min-width:0;-webkit-appearance:none;appearance:none}
 </style>
 </head>
 <body>
@@ -163,10 +205,9 @@
       <div><h1><span id="greeting"></span> Sar</h1><div class="muted"><span id="today"></span> · <span id="clock"></span></div></div>
       <button type="button" id="refresh" aria-label="Refresh app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3v5h-5"/></svg></button>
     </div>
+    <div class="card" id="weather"><span class="muted">Loading weather…</span></div>
     <div class="card quote"><q id="quote"></q><div class="muted" id="quoteBy"></div></div>
-    <div class="week" id="week"></div>
-    <div style="text-align:right;margin-top:-10px"><button type="button" class="link" id="monthToggle">Show month</button></div>
-    <div class="card" id="month" hidden><div id="calendar"></div></div>
+    <button type="button" class="week" id="week" aria-label="Open the full month"></button>
     <div class="sec"><h2>Reading</h2></div>
     <button type="button" class="tile goal" id="goal">
       <span class="label" id="goalLabel">Books read this year</span>
@@ -174,11 +215,16 @@
       <span class="bar"><i id="goalBar"></i></span>
       <small>Tap to change your goal</small>
     </button>
+    <button type="button" class="primary addbook" id="homeAddBook">＋ Add book</button>
     <div class="grid">
-      <button type="button" class="tile" data-go="read"><span class="label">To read</span><span class="num" id="readCount">0</span></button>
+      <button type="button" class="tile" data-go="read"><span class="label">Up next</span><span class="num" id="readCount">0</span></button>
       <button type="button" class="tile" data-go="watch"><span class="label">To watch</span><span class="num" id="watchCount">0</span></button>
     </div>
-    <div class="card" id="weather"><strong>Melbourne weather</strong><p class="muted">Loading…</p></div>
+    <div class="sec"><h2>Goals</h2></div>
+    <div class="card">
+      <div id="goalList"></div>
+      <form id="todoForm"><input id="todoText" placeholder="Add a goal" aria-label="New goal" maxlength="200" required><button class="primary">Add</button></form>
+    </div>
     <div class="sec" id="notesHead"><h2>Notes</h2></div>
     <div class="scroller" id="noteList"></div>
     <div class="sec"><h2>Recently saved</h2></div>
@@ -186,8 +232,21 @@
     <button id="signOut">Sign out</button>
   </section>
 
-  <section id="read" class="tab" hidden><div class="titlebar"><h1>Books</h1><button type="button" class="plus" id="addBook" aria-label="Add a book">＋</button></div><div data-list="read"></div></section>
-  <section id="watch" class="tab" hidden><h1>Watch later</h1><div data-list="watch"></div></section>
+  <section id="read" class="tab" hidden><div class="titlebar"><h1>Books</h1><button type="button" id="findBook" aria-label="Search books" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button type="button" class="plus" id="addBook" aria-label="Add a book">＋</button></div><div data-list="read"></div></section>
+  <section id="watch" class="tab" hidden><div class="titlebar"><h1>Watch later</h1><button type="button" id="findWatch" aria-label="Search watch list" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button type="button" class="plus" id="addWatch" aria-label="Add to watch later">＋</button></div><div data-list="watch"></div></section>
+  <dialog id="menuDialog"><h2 id="menuTitle"></h2><div id="menuItems"></div></dialog>
+  <dialog id="readDialog">
+    <h2>Finished reading</h2>
+    <form id="readForm">
+      <label>Started (optional)<input id="readStart" type="date"></label>
+      <label>Finished<input id="readEnd" type="date" required></label>
+      <div class="row"><button class="primary">Save</button><button type="button" id="readCancel">Cancel</button></div>
+    </form>
+  </dialog>
+  <dialog id="monthDialog">
+    <div id="calendar"></div>
+    <button type="button" class="link" id="monthClose">Close</button>
+  </dialog>
   <dialog id="quickDialog">
     <h2>Add</h2>
     <button type="button" id="quickBook">Book</button>
@@ -261,6 +320,29 @@ function show(tab) {
 }
 document.querySelectorAll("[data-go]").forEach(n => n.onclick = () => show(n.dataset.go));
 
+/* ---------- Three-dot menu, search button, title links ---------- */
+function openMenu(heading, choices) {
+  $("menuTitle").textContent = heading;
+  $("menuItems").replaceChildren(...[...choices, ["Cancel"]].map(([label, action]) =>
+    el("button", {type: "button", textContent: label, onclick: () => { $("menuDialog").close(); action?.(); }})));
+  $("menuDialog").showModal();
+}
+const dots = (name, choices) => el("button", {type: "button", className: "dots", textContent: "⋯", ariaLabel: "Options for " + name,
+  onclick: () => openMenu(name, choices)});
+const titleNode = i => safeUrl(i.url)
+  ? el("a", {className: "title text", href: i.url, target: "_blank", rel: "noopener noreferrer", textContent: i.title})
+  : el("div", {className: "title text", textContent: i.title});
+function setSearch(button, input, open) {
+  input.hidden = !open;
+  button.classList.toggle("on", open);
+  button.setAttribute("aria-expanded", open);
+  if (!open) input.value = "";
+}
+function searchToggle(id, input, render) {
+  setSearch($(id), input, false);
+  $(id).onclick = () => { setSearch($(id), input, input.hidden); render(); if (!input.hidden) input.focus(); };
+}
+
 /* ---------- Read and Watch lists ---------- */
 const lists = {};
 document.querySelectorAll('[data-list="watch"]').forEach(box => {
@@ -275,6 +357,8 @@ document.querySelectorAll('[data-list="watch"]').forEach(box => {
   const toggle = el("button", {textContent: "Show finished"});
   const out = el("div");
   let showDone = false;
+  searchToggle("findWatch", filter, () => lists.watch.render());
+  $("addWatch").onclick = () => dialog.showModal();
   form.onsubmit = e => {
     e.preventDefault();
     addDoc(collection(db, "users", uid, "saved"),
@@ -291,12 +375,11 @@ document.querySelectorAll('[data-list="watch"]').forEach(box => {
     const rows = items.filter(i => i.type === type && (showDone || !i.done) && `${i.title} ${i.tags}`.toLowerCase().includes(q));
     out.replaceChildren(...rows.map(i => {
       const ref = doc(db, "users", uid, "saved", i.id);
-      const card = el("div", {className: "card" + (i.done ? " done" : "")}, el("div", {className: "title text", textContent: i.title}));
-      if (safeUrl(i.url)) card.append(link(i.url));
+      const card = el("div", {className: "card" + (i.done ? " done" : "")},
+        el("div", {className: "cardhead"}, titleNode(i), dots(i.title, [
+          [i.done ? "Move back to watch list" : "Mark as watched", () => updateDoc(ref, {done: !i.done}).catch(fail)],
+          ["Delete", () => confirm("Delete this item?") && deleteDoc(ref).catch(fail)]])));
       if (i.tags) card.append(el("div", {className: "muted", textContent: i.tags}));
-      card.append(el("div", {className: "row"},
-        el("button", {textContent: i.done ? "Move back" : "Finished", onclick: () => updateDoc(ref, {done: !i.done}).catch(fail)}),
-        el("button", {textContent: "Delete", onclick: () => confirm("Delete this item?") && deleteDoc(ref).catch(fail)})));
       return card;
     }));
     if (!rows.length) out.append(el("p", {className: "muted", textContent: "Nothing here yet."}));
@@ -304,9 +387,14 @@ document.querySelectorAll('[data-list="watch"]').forEach(box => {
 });
 
 /* ---------- Books ---------- */
-const SECTIONS = [["to-read", "Want to read"], ["reading", "Currently reading"], ["read", "Read"], ["dnf", "Did not finish"]];
+const SECTIONS = [["to-read", "Up next"], ["reading", "Reading"], ["read", "Read"], ["dnf", "Did not finish"]];
 const statusOf = i => i.status || (i.done ? "read" : "to-read"); // items added before sections existed
 const statusData = status => ({status, done: status === "read" || status === "dnf"});
+// Book dates are stored as YYYY/MM/DD (the Goodreads format)
+const stored = d => d.replaceAll("-", "/");
+const asInput = d => (d || "").replaceAll("/", "-");
+const readDates = (start, end) => ({dateRead: stored(end), dateStarted: stored(start)});
+const shortDate = d => new Date(asInput(d) + "T00:00").toLocaleDateString("en-AU", {day: "numeric", month: "short", year: "numeric"});
 
 // Handles quoted fields containing commas, quotes and line breaks
 function parseCSV(text) {
@@ -409,13 +497,23 @@ async function findCovers() {
 
 {
   const box = document.querySelector('[data-list="read"]');
-  const TABS = [["read", "Read"], ["to-read", "Want to read"], ["reading", "Currently reading"]];
+  const TABS = [["read", "Read"], ["to-read", "Up next"], ["reading", "Reading"]];
   const title = el("input", {placeholder: "Title", required: true});
   const author = el("input", {placeholder: "Author (optional)"});
   const url = el("input", {placeholder: "Link (optional)", type: "url"});
   const choose = value => el("select", {}, ...SECTIONS.map(([v, label]) => el("option", {value: v, textContent: label, selected: v === value})));
   const status = choose("to-read");
-  const form = el("form", {}, title, author, url, status, el("button", {className: "primary", textContent: "Add"}));
+  const started = el("input", {type: "date"}), finished = el("input", {type: "date"});
+  const dates = el("div", {hidden: true}, el("label", {}, "Started (optional)", started), el("label", {}, "Finished", finished));
+  function showDates() {
+    dates.hidden = status.value !== "read";
+    finished.required = !dates.hidden;
+    if (!dates.hidden && !finished.value) finished.value = ymd();
+    started.max = finished.value;
+  }
+  finished.onchange = () => started.max = finished.value;
+  const form = el("form", {}, title, author, url, status, dates, el("button", {className: "primary", textContent: "Add"}));
+  status.onchange = showDates;
   form.append(el("button", {type: "button", textContent: "Cancel", onclick: () => adder.close()}));
   const video = el("video", {muted: true, playsInline: true, hidden: true});
   video.setAttribute("playsinline", "");
@@ -471,13 +569,14 @@ async function findCovers() {
       if (mine === session) note.textContent = "Couldn't look up the book. Type the title below, or scan again.";
     }
   }
-  adder.addEventListener("close", () => { stopCamera(); note.textContent = ""; scanned = null; form.reset(); });
+  adder.addEventListener("close", () => { stopCamera(); note.textContent = ""; scanned = null; form.reset(); showDates(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden && controls) { stopCamera(); note.textContent = ""; } });
   $("addBook").onclick = () => adder.showModal();
   const picker = el("input", {type: "file", accept: ".csv,text/csv", hidden: true});
   const importButton = el("button", {textContent: "Import Goodreads CSV", onclick: () => picker.click()});
   picker.onchange = () => { if (picker.files[0]) importGoodreads(picker.files[0]).then(findCovers).catch(fail); picker.value = ""; };
   const search = el("input", {type: "search", placeholder: "Search title or author"});
+  searchToggle("findBook", search, () => lists.read.render());
   const seg = el("div", {className: "seg", role: "tablist"});
   const out = el("div");
   let current = "to-read", shown = "";
@@ -503,48 +602,73 @@ async function findCovers() {
     e.preventDefault();
     addDoc(collection(db, "users", uid, "saved"), {type: "read", title: title.value.trim(), author: author.value.trim(),
       url: url.value.trim(), tags: "", created: Date.now(), ...statusData(status.value),
-      ...(status.value === "read" ? {dateRead: ymd().replaceAll("-", "/")} : {}),
+      ...(status.value === "read" ? readDates(started.value, finished.value) : {}),
+      ...(status.value === "reading" ? {dateStarted: stored(ymd())} : {}),
       ...(scanned?.coverId && scanned.title === title.value.trim() ? {coverId: scanned.coverId} : {})}).then(findCovers).catch(fail);
     form.reset();
+    showDates();
     adder.close();
   };
   search.oninput = () => lists.read.render();
-  box.append(seg, search, adder, out, el("p", {}, importButton), picker,
+  document.querySelector("main").append(adder);
+  box.append(seg, search, out, el("p", {}, importButton), picker,
     el("p", {className: "muted", textContent: "Covers from Open Library."}));
+
+  let finishing = null;
+  function askDates(i) {
+    finishing = i.id;
+    const today = ymd(), already = statusOf(i) === "read";
+    $("readEnd").value = (already && asInput(i.dateRead)) || today;
+    $("readStart").value = asInput(i.dateStarted);
+    $("readDialog").showModal();
+  }
+  $("readCancel").onclick = () => $("readDialog").close();
+  $("readForm").onsubmit = e => {
+    e.preventDefault();
+    const start = $("readStart").value, end = $("readEnd").value;
+    if (start && start > end) return alert("The start date is after the finish date.");
+    updateDoc(doc(db, "users", uid, "saved", finishing), {...statusData("read"), ...readDates(start, end)}).catch(fail);
+    $("readDialog").close();
+  };
 
   function bookCard(i) {
     const ref = doc(db, "users", uid, "saved", i.id);
     const cover = el("div", {className: "cover"});
     cover.dataset.id = i.id;
     fillCover(cover, i);
-    const info = el("div", {className: "info"}, el("div", {className: "title text", textContent: i.title}));
-    const line = [i.author, i.rating ? "★ " + i.rating : "", statusOf(i) === "read" && i.dateRead ? "read " + i.dateRead : ""].filter(Boolean).join(" · ");
+    const now = statusOf(i);
+    const moveTo = value => value === "read" ? askDates(i) : updateDoc(ref, {...statusData(value),
+      ...(value === "reading" ? {dateStarted: stored(ymd())} : {})}).catch(fail);
+    const choices = SECTIONS.filter(([value]) => value !== now)
+      .map(([value, label]) => [value === "read" ? "Mark as read" : "Move to " + label, () => moveTo(value)]);
+    if (now === "read") choices.unshift(["Edit dates", () => askDates(i)]);
+    const info = el("div", {className: "info"}, el("div", {className: "cardhead"}, titleNode(i), dots(i.title, choices)));
+    const when = now !== "read" || !i.dateRead ? ""
+      : i.dateStarted ? `${shortDate(i.dateStarted)} – ${shortDate(i.dateRead)}` : "read " + shortDate(i.dateRead);
+    const line = [i.author, i.rating ? "★ " + i.rating : "", when].filter(Boolean).join(" · ");
     if (line) info.append(el("div", {className: "muted", textContent: line}));
-    if (safeUrl(i.url)) info.append(el("a", {href: i.url, target: "_blank", rel: "noopener noreferrer", textContent: "Open link"}));
-    const move = choose(statusOf(i));
-    move.onchange = () => updateDoc(ref, {...statusData(move.value),
-      ...(move.value === "read" ? {dateRead: ymd().replaceAll("-", "/")} : {})}).catch(fail);
-    info.append(el("div", {className: "row"}, move,
+    info.append(el("div", {className: "cardfoot"},
       el("button", {type: "button", className: "minus", textContent: "−", ariaLabel: "Delete " + i.title,
         onclick: () => confirm("Delete this book?") && deleteDoc(ref).catch(fail)})));
     return el("div", {className: "card book"}, cover, info);
   }
 
   lists.read = {form, title, url, dialog: adder,
+    scanNew() { adder.showModal(); scan(); },
     current: () => current,
-    reset() { current = "to-read"; search.value = ""; adder.close(); this.render(); },
+    reset() { current = "to-read"; setSearch($("findBook"), search, false); adder.close(); this.render(); },
     render() {
       const q = search.value.toLowerCase();
       const all = items.filter(i => i.type === "read");
       const books = all.filter(i => `${i.title} ${i.author || ""} ${i.tags || ""}`.toLowerCase().includes(q));
       [...seg.children].forEach((b, n) => {
         const [key, label] = TABS[n];
-        b.textContent = `${label} (${books.filter(i => statusOf(i) === key).length})`;
+        b.replaceChildren(el("span", {textContent: label}), el("small", {textContent: books.filter(i => statusOf(i) === key).length}));
         b.classList.toggle("on", key === current);
         b.setAttribute("aria-selected", key === current);
       });
       // Only rebuild when something other than a cover changed, so the page doesn't jump while covers load
-      const signature = JSON.stringify([current, q, uid, all.map(i => [i.id, statusOf(i), i.title, i.author, i.rating, i.dateRead, i.url])]);
+      const signature = JSON.stringify([current, q, uid, all.map(i => [i.id, statusOf(i), i.title, i.author, i.rating, i.dateRead, i.dateStarted, i.url])]);
       if (signature === shown) {
         const byId = new Map(all.map(i => [i.id, i]));
         out.querySelectorAll(".cover").forEach(c => byId.has(c.dataset.id) && fillCover(c, byId.get(c.dataset.id)));
@@ -618,9 +742,34 @@ function renderWeek() {
       el("span", {textContent: d.toLocaleDateString("en-AU", {weekday: "short"})}), el("b", {textContent: d.getDate()}));
   }));
 }
-$("monthToggle").onclick = () => {
-  $("month").hidden = !$("month").hidden;
-  $("monthToggle").textContent = $("month").hidden ? "Show month" : "Hide month";
+$("week").onclick = () => {
+  const now = new Date();
+  selected = ymd(now);
+  month = new Date(now.getFullYear(), now.getMonth(), 1);
+  renderCalendar();
+  $("monthDialog").showModal();
+};
+$("monthClose").onclick = () => $("monthDialog").close();
+$("homeAddBook").onclick = () => lists.read.scanNew();
+
+/* ---------- Goals checklist ---------- */
+let todos = [];
+function renderTodos() {
+  $("goalList").replaceChildren(...todos.map(t => {
+    const ref = doc(db, "users", uid, "goals", t.id);
+    const box = el("input", {type: "checkbox", checked: !!t.done, onchange: () => updateDoc(ref, {done: box.checked}).catch(fail)});
+    return el("div", {className: "check" + (t.done ? " done" : "")},
+      el("label", {}, box, el("span", {textContent: t.text})),
+      el("button", {type: "button", className: "minus", textContent: "−", ariaLabel: "Delete goal " + t.text,
+        onclick: () => confirm("Delete this goal?") && deleteDoc(ref).catch(fail)}));
+  }));
+}
+$("todoForm").onsubmit = e => {
+  e.preventDefault();
+  const text = $("todoText").value.trim();
+  if (!text) return;
+  addDoc(collection(db, "users", uid, "goals"), {text, done: false, created: Date.now()}).catch(fail);
+  $("todoText").value = "";
 };
 $("quickAdd").onclick = () => $("quickDialog").showModal();
 $("quickCancel").onclick = () => $("quickDialog").close();
@@ -701,23 +850,18 @@ let weatherAt = 0;
 async function loadWeather() {
   if (Date.now() - weatherAt < 15 * 60000) return;
   weatherAt = Date.now();
-  const head = el("strong", {textContent: "Melbourne weather"});
   try {
-    const res = await fetch("https://api.open-meteo.com/v1/forecast?latitude=-37.81&longitude=144.96&current=temperature_2m,apparent_temperature,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Australia%2FMelbourne&forecast_days=4");
+    const res = await fetch("https://api.open-meteo.com/v1/forecast?latitude=-37.81&longitude=144.96&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Australia%2FMelbourne&forecast_days=1");
     if (!res.ok) throw new Error(res.status);
     const {current: c, daily: d} = await res.json();
     const deg = n => Math.round(n) + "°", [icon, label] = SKY(c.weather_code);
-    $("weather").replaceChildren(head,
-      el("div", {className: "now"}, el("div", {className: "icon", textContent: icon}), el("div", {className: "big", textContent: deg(c.temperature_2m)}),
-        el("div", {}, el("div", {textContent: label}), el("div", {className: "muted", textContent: `Feels ${deg(c.apparent_temperature)} · H ${deg(d.temperature_2m_max[0])} L ${deg(d.temperature_2m_min[0])} · Rain ${d.precipitation_probability_max[0]}%`}))),
-      el("div", {className: "days"}, ...[1, 2, 3].map(n => el("div", {},
-        el("div", {className: "muted", textContent: new Date(d.time[n] + "T00:00").toLocaleDateString("en-AU", {weekday: "short"})}),
-        el("div", {textContent: SKY(d.weather_code[n])[0]}),
-        el("div", {textContent: `${deg(d.temperature_2m_max[n])} / ${deg(d.temperature_2m_min[n])}`})))),
-      el("div", {className: "muted", textContent: "Data by Open-Meteo.com"}));
+    $("weather").replaceChildren(
+      el("span", {className: "icon", textContent: icon}), el("span", {className: "temp", textContent: deg(c.temperature_2m)}),
+      el("span", {className: "muted", textContent: `${label} · H ${deg(d.temperature_2m_max[0])} L ${deg(d.temperature_2m_min[0])} · Rain ${d.precipitation_probability_max[0]}%`}),
+      el("a", {href: "https://open-meteo.com/", target: "_blank", rel: "noopener noreferrer", textContent: "Open-Meteo"}));
   } catch (e) {
     weatherAt = 0; // try again on the next tick
-    $("weather").replaceChildren(head, el("p", {className: "muted", textContent: "Weather is unavailable right now."}));
+    $("weather").replaceChildren(el("span", {className: "muted", textContent: "Weather is unavailable right now."}));
   }
 }
 
@@ -747,7 +891,7 @@ function renderHome() {
     ? latest.map(i => el("p", {}, `${i.type === "read" ? "Read" : "Watch"} · ${i.title}`))
     : [el("p", {className: "muted", textContent: "Nothing saved yet."})]));
 }
-const renderAll = () => { renderHome(); renderGoal(); renderWeek(); renderCalendar(); renderNotes(); Object.values(lists).forEach(l => l.render()); };
+const renderAll = () => { renderHome(); renderGoal(); renderWeek(); renderCalendar(); renderNotes(); renderTodos(); Object.values(lists).forEach(l => l.render()); };
 
 /* ---------- Sharing from iPhone: ?add=read&url=...&title=... ---------- */
 function handleShare() {
@@ -775,8 +919,8 @@ onAuthStateChanged(auth, user => {
   $("nav").hidden = !user;
   if (!user) {
     // Clear everything from the screen on sign-out
-    items = []; notes = []; renderAll();
-    $("password").value = ""; $("noteEdit").value = ""; $("noteDialog").close(); document.querySelectorAll("dialog").forEach(d => d.close()); goal = 12; $("month").hidden = true;
+    items = []; notes = []; todos = []; renderAll();
+    $("password").value = ""; $("noteEdit").value = ""; $("noteDialog").close(); document.querySelectorAll("dialog").forEach(d => d.close()); goal = 12; $("todoText").value = "";
     Object.values(lists).forEach(l => l.form.reset());
     document.querySelectorAll(".tab").forEach(s => s.hidden = true);
     return;
@@ -793,6 +937,10 @@ onAuthStateChanged(auth, user => {
     const saved = snap.docs.find(d => d.id === "reading");
     goal = saved?.data().goal || 12;
     renderGoal();
+  }, fail));
+  unsubs.push(onSnapshot(collection(db, "users", uid, "goals"), snap => {
+    todos = snap.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => a.created - b.created);
+    renderTodos();
   }, fail));
   unsubs.push(onSnapshot(collection(db, "users", uid, "notes"), snap => {
     notes = snap.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => b.created - a.created);
